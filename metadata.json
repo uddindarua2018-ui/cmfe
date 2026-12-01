@@ -1,0 +1,11 @@
+{
+  "name": "AttendDesk",
+  "description": "Real-time employee attendance tracker with live selfie & GPS geofence verification, Supabase Realtime monitoring dashboard, leave ledger, and payroll reports.",
+  "requestFramePermissions": [
+    "camera",
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

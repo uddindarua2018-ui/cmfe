@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">AttendDesk</string>
+    <string name="brand_title">CONTAI MARINE</string>
+    <string name="brand_subtitle">Employee Attendance System</string>
+    <string name="sign_in_title">Employee Sign In</string>
+    <string name="sign_in_subtitle">Sign in with your registered email and password.</string>
+    <string name="email_label">Email Address</string>
+    <string name="password_label">Password</string>
+    <string name="forgot_password">Forgot password?</string>
+    <string name="forgot_password_help">Password reset ke liye apne HR ya System Administrator se sampark karein.</string>
+    <string name="remember_email">Remember email</string>
+    <string name="sign_in_button">Sign In</string>
+    <string name="signing_in">Signing in…</string>
+    <string name="authorized_staff">Authorized Staff Access</string>
+    <string name="connection_settings">Connection Settings</string>
+    <string name="hide_connection">Hide Connection</string>
+    <string name="logout">Logout</string>
+    <string name="loading_workspace">Loading workspace…</string>
+</resources>
