@@ -1,4 +1,4 @@
-package com.contaimarine.cmfe.update // Apne MainActivity ke package ke hisaab se adjust karein
+package com.example.update
 
 import android.content.pm.PackageManager
 import android.os.Build
@@ -18,6 +18,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.example.update.GitHubAppUpdater
+import com.example.update.ReleaseUpdateInfo
 
 @Composable
 fun UpdateCheckerHost() {
@@ -34,9 +36,9 @@ fun UpdateCheckerHost() {
                 @Suppress("DEPRECATION")
                 context.packageManager.getPackageInfo(context.packageName, 0)
             }
-            pInfo.versionName ?: "1.0.0"
+            pInfo.versionName ?: "1.0"
         } catch (_: Exception) {
-            "1.0.0"
+            "1.0"
         }
     }
 
