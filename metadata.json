@@ -1,5 +1,5 @@
 {
-  "name": "AttendDesk",
+  "name": "CMFE",
   "description": "Real-time employee attendance tracker with live selfie & GPS geofence verification, Supabase Realtime monitoring dashboard, leave ledger, and payroll reports.",
   "requestFramePermissions": [
     "camera",

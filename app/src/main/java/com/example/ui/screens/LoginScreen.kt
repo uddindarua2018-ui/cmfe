@@ -174,19 +174,18 @@ fun LoginScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color.White.copy(alpha = 0.96f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)),
-                    shadowElevation = 8.dp
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color(0xFF070B14),
+                    border = BorderStroke(1.5.dp, Color(0xFF38BDF8).copy(alpha = 0.45f)),
+                    shadowElevation = 10.dp
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.contai_marine_logo),
                         contentDescription = "Contai Marine Logo",
-                        contentScale = ContentScale.Fit,
+                        contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .padding(8.dp)
-                            .size(104.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .size(120.dp)
+                            .clip(RoundedCornerShape(20.dp))
                     )
                 }
 

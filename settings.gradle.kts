@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "AttendDesk"
+rootProject.name = "CMFE"
 include(":app")
