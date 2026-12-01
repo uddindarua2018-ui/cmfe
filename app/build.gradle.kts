@@ -20,21 +20,21 @@ android {
     signingConfigs {
         create("debugConfig") {
             storeFile = file("${rootDir}/debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+            storePassword = "CmfePass123"
+            keyAlias = "cmfe-key"
+            keyPassword = "CmfePass123"
         }
         getByName("debug") {
             storeFile = file("${rootDir}/debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+            storePassword = "CmfePass123"
+            keyAlias = "cmfe-key"
+            keyPassword = "CmfePass123"
         }
         create("release") {
             storeFile = file("${rootDir}/debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+            storePassword = "CmfePass123"
+            keyAlias = "cmfe-key"
+            keyPassword = "CmfePass123"
         }
     }
 
