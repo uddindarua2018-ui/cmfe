@@ -14,6 +14,8 @@ import com.example.model.MonthlyReportRow
 import com.example.model.PersonalMessage
 import com.example.model.RealtimeActivityEvent
 import com.example.model.RealtimeStatus
+import com.example.model.SalaryProfile
+import com.example.model.ShortfallAdjustment
 import com.example.model.SupabaseConfigState
 import com.example.model.WorkLocation
 import com.example.util.TimeAndGeo
@@ -51,7 +53,14 @@ data class MonthlySummaryUiState(
     val absent: String = "--",
     val balance: Double = 0.0,
     val payout: String = "--",
-    val detail: String = "Select a month to view your summary."
+    val detail: String = "Select a month to view your summary.",
+    val baseSalary: Double = 0.0,
+    val allowances: Double = 0.0,
+    val pfDeduction: Double = 0.0,
+    val gratuityDeduction: Double = 0.0,
+    val otherDeductions: Double = 0.0,
+    val totalDeductions: Double = 0.0,
+    val adjustedPayable: Double? = null
 )
 
 data class PayrollUiState(
@@ -190,6 +199,9 @@ data class AppUiState(
     val calendarRows: List<MonthlyLeaveCalendarRow> = emptyList(),
     val shortfallRows: List<MonthlyReportRow> = emptyList(),
     val shortfallLoading: Boolean = false,
+    val shortfallMonthKey: String = TimeAndGeo.getCurrentMonthIST(),
+    val shortfallAdjustments: Map<String, ShortfallAdjustment> = emptyMap(),
+    val salaryProfiles: Map<String, SalaryProfile> = emptyMap(),
 
     // Announcements & Community
     val community: CommunityUiState = CommunityUiState()

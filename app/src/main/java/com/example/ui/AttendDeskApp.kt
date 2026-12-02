@@ -419,6 +419,7 @@ fun AttendDeskApp(
                             lastSyncedAt = uiState.lastSyncedAt,
                             activityEvents = uiState.activityEvents,
                             loading = uiState.monitorLoading,
+                            currentAdmin = employee,
                             supabase = viewModel.supabase,
                             onRefresh = { viewModel.refreshAll() }
                         )
@@ -446,17 +447,25 @@ fun AttendDeskApp(
                         )
                         NavTab.PAYROLL -> PayrollReportScreen(
                             payroll = uiState.payroll,
+                            supabase = viewModel.supabase,
+                            salaryProfiles = uiState.salaryProfiles,
+                            onProfileSaved = viewModel::updateSalaryProfileLocally,
                             onLoadReport = viewModel::loadPayrollReport
                         )
                         NavTab.ADMIN_CONTROLS -> AdminControlsScreen(
                             employees = uiState.allEmployees,
-                            currentEmployeeId = employee.id,
+                            currentEmployee = employee,
                             allLocations = uiState.allLocations,
                             calendarRows = uiState.calendarRows,
                             shortfallRows = uiState.shortfallRows,
                             shortfallLoading = uiState.shortfallLoading,
+                            shortfallAdjustments = uiState.shortfallAdjustments,
+                            salaryProfiles = uiState.salaryProfiles,
                             supabase = viewModel.supabase,
                             onLoadShortfall = viewModel::loadShortfallReport,
+                            onShortfallAdjusted = viewModel::recordShortfallAdjustmentLocally,
+                            onLocationDeletedLocally = viewModel::removeWorkLocationLocally,
+                            onSalaryProfileUpdated = viewModel::updateSalaryProfileLocally,
                             onReloadCalendarAndLocations = { viewModel.loadCalendarAndLocations() },
                             onDataChanged = { viewModel.refreshAll() }
                         )

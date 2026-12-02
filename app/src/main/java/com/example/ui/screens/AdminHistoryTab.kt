@@ -416,6 +416,22 @@ fun AdminHistoryTab(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Slate500
                             )
+                            val adminAttr = TimeAndGeo.extractAdminAttribution(rec)
+                            if (!adminAttr.isNullOrBlank()) {
+                                Surface(
+                                    color = Teal50,
+                                    border = BorderStroke(1.dp, Teal200),
+                                    shape = RoundedCornerShape(6.dp)
+                                ) {
+                                    Text(
+                                        text = adminAttr,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Teal800,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
                         }
 
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {

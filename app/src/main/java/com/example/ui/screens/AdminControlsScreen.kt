@@ -31,6 +31,8 @@ import com.example.data.SupabaseClient
 import com.example.model.Employee
 import com.example.model.MonthlyLeaveCalendarRow
 import com.example.model.MonthlyReportRow
+import com.example.model.SalaryProfile
+import com.example.model.ShortfallAdjustment
 import com.example.model.WorkLocation
 import com.example.ui.theme.Slate100
 import com.example.ui.theme.Slate500
@@ -50,13 +52,18 @@ enum class AdminSubTab(val label: String) {
 @Composable
 fun AdminControlsScreen(
     employees: List<Employee>,
-    currentEmployeeId: String,
+    currentEmployee: Employee,
     allLocations: List<WorkLocation>,
     calendarRows: List<MonthlyLeaveCalendarRow>,
     shortfallRows: List<MonthlyReportRow>,
     shortfallLoading: Boolean,
+    shortfallAdjustments: Map<String, ShortfallAdjustment>,
+    salaryProfiles: Map<String, SalaryProfile>,
     supabase: SupabaseClient,
     onLoadShortfall: (monthKey: String, onError: (String) -> Unit) -> Unit,
+    onShortfallAdjusted: (ShortfallAdjustment) -> Unit,
+    onLocationDeletedLocally: (String) -> Unit,
+    onSalaryProfileUpdated: (SalaryProfile) -> Unit,
     onReloadCalendarAndLocations: suspend () -> Unit,
     onDataChanged: suspend () -> Unit
 ) {
@@ -125,13 +132,17 @@ fun AdminControlsScreen(
                     employees = employees,
                     reportRows = shortfallRows,
                     loading = shortfallLoading,
+                    shortfallAdjustments = shortfallAdjustments,
+                    currentAdmin = currentEmployee,
                     supabase = supabase,
                     onLoadShortfall = onLoadShortfall,
+                    onAdjustmentSavedLocally = onShortfallAdjusted,
                     onSettled = onDataChanged
                 )
                 AdminSubTab.LOCATIONS -> AdminLocationsTab(
                     locations = allLocations,
                     supabase = supabase,
+                    onLocationDeletedLocally = onLocationDeletedLocally,
                     onReload = onReloadCalendarAndLocations
                 )
                 AdminSubTab.EMPLOYEES -> AdminEmployeesTab(
@@ -141,13 +152,16 @@ fun AdminControlsScreen(
                 )
                 AdminSubTab.CORRECTION -> AdminCorrectionTab(
                     employees = employees,
+                    currentAdmin = currentEmployee,
                     supabase = supabase,
                     onDataChanged = onDataChanged
                 )
                 AdminSubTab.LEAVE_SALARY -> AdminLeaveAndSalaryTab(
                     employees = employees,
-                    currentEmployeeId = currentEmployeeId,
+                    currentEmployeeId = currentEmployee.id,
+                    salaryProfiles = salaryProfiles,
                     supabase = supabase,
+                    onSalaryProfileUpdated = onSalaryProfileUpdated,
                     onDataChanged = onDataChanged
                 )
                 AdminSubTab.CALENDAR -> AdminLeaveCalendarTab(

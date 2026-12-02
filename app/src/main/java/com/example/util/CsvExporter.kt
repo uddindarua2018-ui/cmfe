@@ -23,7 +23,14 @@ object CsvExporter {
             "Unpaid Leave Days",
             "Payable Days",
             "Monthly Salary",
+            "Allowances",
+            "PF Deduction",
+            "Gratuity Deduction",
+            "Other Deductions",
+            "Total Deductions",
             "Estimated Salary",
+            "Adjusted Payable",
+            "Net Payable",
             "Leave Balance"
         )
 
@@ -46,7 +53,14 @@ object CsvExporter {
                 r.unpaidLeaveDays.toString(),
                 r.payableDays.toString(),
                 r.monthlySalary.toString(),
+                r.allowances.toString(),
+                r.pfDeduction.toString(),
+                r.gratuityDeduction.toString(),
+                r.otherDeductions.toString(),
+                r.totalDeductions.toString(),
                 r.estimatedSalary.toString(),
+                (r.adjustedPayable ?: r.estimatedSalary).toString(),
+                r.netPayable.toString(),
                 r.leaveBalance.toString()
             ).joinToString(",")
             sb.appendLine(line)

@@ -228,6 +228,62 @@ object TimeAndGeo {
         return regex.find(remarks)?.groupValues?.getOrNull(1)?.trim()
     }
 
+    private val ADMIN_TAG_REGEX = Regex("""\[AdminAction:\s*([^\]]+)]""")
+
+    fun buildAdminActionLabel(
+        adminName: String,
+        previousRecord: com.example.model.AttendanceRecord?,
+        newStatus: String,
+        newCheckInIso: String?,
+        newCheckOutIso: String?
+    ): String {
+        val cleanAdmin = adminName.trim().ifBlank { "Admin" }
+        return when {
+            newStatus == "rejected" -> "Rejected by admin $cleanAdmin"
+            previousRecord?.checkInTime.isNullOrBlank() && !newCheckInIso.isNullOrBlank() && newCheckOutIso.isNullOrBlank() ->
+                "Checked in by admin $cleanAdmin"
+            previousRecord?.checkOutTime.isNullOrBlank() && !newCheckOutIso.isNullOrBlank() ->
+                "Checked out by admin $cleanAdmin"
+            newStatus == "present" && previousRecord?.status != "present" ->
+                "Approved by admin $cleanAdmin"
+            else -> "Updated (${statusLabelText(newStatus)}) by admin $cleanAdmin"
+        }
+    }
+
+    fun stripAdminAttributionFromRemarks(remarks: String?): String {
+        if (remarks.isNullOrBlank()) return ""
+        return remarks.replace(ADMIN_TAG_REGEX, "")
+            .split("|")
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .joinToString(" | ")
+    }
+
+    fun mergeRemarksWithAdminAttribution(
+        remarks: String?,
+        actionLabel: String,
+        actionAtIso: String
+    ): String {
+        val base = stripAdminAttributionFromRemarks(remarks)
+        val tag = "[AdminAction: $actionLabel · ${formatDateTimeIST(actionAtIso)}]"
+        return if (base.isBlank()) tag else "$base | $tag"
+    }
+
+    fun extractAdminAttribution(record: com.example.model.AttendanceRecord?): String? {
+        if (record == null) return null
+        if (!record.actionLabel.isNullOrBlank()) {
+            val timeSuffix = record.actionAt?.let { " · ${formatDateTimeIST(it)}" }.orEmpty()
+            return "${record.actionLabel}$timeSuffix"
+        }
+        if (!record.actionByName.isNullOrBlank()) {
+            val timeSuffix = record.actionAt?.let { " · ${formatDateTimeIST(it)}" }.orEmpty()
+            return "Updated by admin ${record.actionByName}$timeSuffix"
+        }
+        val remarksMatch = record.remarks?.let { ADMIN_TAG_REGEX.find(it)?.groupValues?.getOrNull(1)?.trim() }
+        if (!remarksMatch.isNullOrBlank()) return remarksMatch
+        return null
+    }
+
     fun statusLabelText(status: String?): String = when (status) {
         "present" -> "Present"
         "half_day" -> "Half Day"

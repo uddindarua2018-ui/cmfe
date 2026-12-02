@@ -79,12 +79,14 @@ import com.example.ui.components.StatusBadge
 import com.example.ui.components.captureCompressedSelfie
 import com.example.ui.theme.Amber50
 import com.example.ui.theme.Amber700
+import com.example.ui.theme.Emerald50
 import com.example.ui.theme.Emerald600
 import com.example.ui.theme.Emerald700
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.Red700
 import com.example.ui.theme.Slate100
 import com.example.ui.theme.Slate200
+import com.example.ui.theme.Slate300
 import com.example.ui.theme.Slate50
 import com.example.ui.theme.Slate500
 import com.example.ui.theme.Slate600
@@ -441,6 +443,25 @@ fun PunchClockScreen(
                         valueColor = Teal800
                     )
 
+                    val todayAdminAttr = TimeAndGeo.extractAdminAttribution(todayRecord)
+                    if (!todayAdminAttr.isNullOrBlank()) {
+                        Spacer(Modifier.height(10.dp))
+                        Surface(
+                            color = Teal50,
+                            border = BorderStroke(1.dp, Teal200),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = todayAdminAttr,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
+                                color = Teal800,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+
                     if (activeLocations.isNotEmpty()) {
                         Spacer(Modifier.height(12.dp))
                         HorizontalDivider(color = Slate100)
@@ -609,10 +630,63 @@ fun PunchClockScreen(
                         }
                     }
 
+                    if (alreadyCheckedIn && !alreadyCheckedOut) {
+                        Surface(
+                            color = Emerald50,
+                            border = BorderStroke(1.dp, Emerald600.copy(alpha = 0.35f)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("checked_in_banner")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = Emerald700, modifier = Modifier.size(18.dp))
+                                Text(
+                                    text = "Checked In at ${TimeAndGeo.formatTimeIST(todayRecord?.checkInTime)}. Capture selfie & tap Check Out when ending your shift.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Emerald700
+                                )
+                            }
+                        }
+                    } else if (alreadyCheckedOut) {
+                        Surface(
+                            color = Emerald50,
+                            border = BorderStroke(1.dp, Emerald600.copy(alpha = 0.35f)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("checked_out_banner")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = Emerald700, modifier = Modifier.size(18.dp))
+                                Text(
+                                    text = "Shift Completed · In ${TimeAndGeo.formatTimeIST(todayRecord?.checkInTime)} · Out ${TimeAndGeo.formatTimeIST(todayRecord?.checkOutTime)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Emerald700
+                                )
+                            }
+                        }
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        val checkInLabel = when {
+                            submitting && !alreadyCheckedIn -> "Processing..."
+                            alreadyCheckedIn -> "Checked In (${TimeAndGeo.formatTimeIST(todayRecord?.checkInTime)})"
+                            else -> "Check In"
+                        }
                         Button(
                             onClick = {
                                 val bytes = selfieBytes ?: return@Button
@@ -639,7 +713,13 @@ fun PunchClockScreen(
                                 }
                             },
                             enabled = canCheckIn,
-                            colors = ButtonDefaults.buttonColors(containerColor = Teal700),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (alreadyCheckedIn) Emerald50 else Teal700,
+                                contentColor = if (alreadyCheckedIn) Emerald700 else Color.White,
+                                disabledContainerColor = if (alreadyCheckedIn) Emerald50 else Slate200,
+                                disabledContentColor = if (alreadyCheckedIn) Emerald700 else Slate500
+                            ),
+                            border = if (alreadyCheckedIn) BorderStroke(1.dp, Emerald600.copy(alpha = 0.4f)) else null,
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier
                                 .weight(1f)
@@ -649,12 +729,26 @@ fun PunchClockScreen(
                             if (submitting && !alreadyCheckedIn) {
                                 CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                             } else {
-                                Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(
+                                    imageVector = if (alreadyCheckedIn) Icons.Filled.CheckCircle else Icons.AutoMirrored.Filled.Login,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                             Spacer(Modifier.width(6.dp))
-                            Text(if (submitting && !alreadyCheckedIn) "Processing..." else "Check In")
+                            Text(
+                                text = checkInLabel,
+                                fontSize = if (alreadyCheckedIn) 11.sp else 13.sp,
+                                maxLines = 1
+                            )
                         }
 
+                        val checkOutLabel = when {
+                            submitting && alreadyCheckedIn -> "Processing..."
+                            alreadyCheckedOut -> "Checked Out (${TimeAndGeo.formatTimeIST(todayRecord?.checkOutTime)})"
+                            else -> "Check Out"
+                        }
+                        val checkOutPrimaryActive = alreadyCheckedIn && !alreadyCheckedOut
                         Button(
                             onClick = {
                                 val bytes = selfieBytes ?: return@Button
@@ -682,7 +776,29 @@ fun PunchClockScreen(
                                 }
                             },
                             enabled = canCheckOut,
-                            colors = ButtonDefaults.buttonColors(containerColor = Slate800),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = when {
+                                    alreadyCheckedOut -> Emerald50
+                                    checkOutPrimaryActive -> Teal700
+                                    else -> Slate800
+                                },
+                                contentColor = if (alreadyCheckedOut) Emerald700 else Color.White,
+                                disabledContainerColor = when {
+                                    alreadyCheckedOut -> Emerald50
+                                    checkOutPrimaryActive -> Teal700.copy(alpha = 0.55f)
+                                    else -> Slate200
+                                },
+                                disabledContentColor = when {
+                                    alreadyCheckedOut -> Emerald700
+                                    checkOutPrimaryActive -> Color.White
+                                    else -> Slate500
+                                }
+                            ),
+                            border = when {
+                                alreadyCheckedOut -> BorderStroke(1.dp, Emerald600.copy(alpha = 0.4f))
+                                checkOutPrimaryActive -> BorderStroke(1.dp, Teal800)
+                                else -> BorderStroke(1.dp, Slate300)
+                            },
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier
                                 .weight(1f)
@@ -692,10 +808,18 @@ fun PunchClockScreen(
                             if (submitting && alreadyCheckedIn) {
                                 CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                             } else {
-                                Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(
+                                    imageVector = if (alreadyCheckedOut) Icons.Filled.CheckCircle else Icons.AutoMirrored.Filled.Logout,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                             Spacer(Modifier.width(6.dp))
-                            Text(if (submitting && alreadyCheckedIn) "Processing..." else "Check Out")
+                            Text(
+                                text = checkOutLabel,
+                                fontSize = if (alreadyCheckedOut) 11.sp else 13.sp,
+                                maxLines = 1
+                            )
                         }
                     }
 
@@ -863,7 +987,10 @@ fun PunchClockScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
                             Text(
                                 text = record.attendanceDate,
                                 fontFamily = MonoFontFamily,
@@ -883,6 +1010,15 @@ fun PunchClockScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Slate500
                             )
+                            val recAdminAttr = TimeAndGeo.extractAdminAttribution(record)
+                            if (!recAdminAttr.isNullOrBlank()) {
+                                Text(
+                                    text = recAdminAttr,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Teal800
+                                )
+                            }
                         }
                         StatusBadge(record.status)
                     }

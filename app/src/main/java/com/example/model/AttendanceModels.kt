@@ -63,7 +63,10 @@ data class AttendanceRecord(
     @SerialName("selfie_url") val selfieUrl: String? = null,
     val status: String = "present",
     @SerialName("marked_via") val markedVia: String? = null,
-    val remarks: String? = null
+    val remarks: String? = null,
+    @SerialName("action_by_name") val actionByName: String? = null,
+    @SerialName("action_label") val actionLabel: String? = null,
+    @SerialName("action_at") val actionAt: String? = null
 )
 
 @Serializable
@@ -81,6 +84,36 @@ data class MonthlyLeaveCalendarRow(
     @SerialName("month_key") val monthKey: String,
     @SerialName("allowed_leaves") val allowedLeaves: Double,
     val notes: String? = null
+)
+
+@Serializable
+data class SalaryProfile(
+    @SerialName("employee_id") val employeeId: String,
+    @SerialName("monthly_salary") val monthlySalary: Double = 0.0,
+    @SerialName("monthly_leave_quota") val monthlyLeaveQuota: Double = 1.5,
+    val allowances: Double = 0.0,
+    @SerialName("pf_deduction") val pfDeduction: Double = 0.0,
+    @SerialName("gratuity_deduction") val gratuityDeduction: Double = 0.0,
+    @SerialName("other_deductions") val otherDeductions: Double = 0.0,
+    @SerialName("net_salary") val netSalary: Double = 0.0
+) {
+    val totalDeductions: Double
+        get() = pfDeduction + gratuityDeduction + otherDeductions
+}
+
+@Serializable
+data class ShortfallAdjustment(
+    val id: String = "",
+    @SerialName("month_key") val monthKey: String,
+    @SerialName("employee_id") val employeeId: String,
+    @SerialName("leave_delta") val leaveDelta: Double = 0.0,
+    @SerialName("previous_leave_balance") val previousLeaveBalance: Double = 0.0,
+    @SerialName("new_leave_balance") val newLeaveBalance: Double = 0.0,
+    @SerialName("original_payable") val originalPayable: Double = 0.0,
+    @SerialName("adjusted_payable") val adjustedPayable: Double = 0.0,
+    val reason: String? = null,
+    @SerialName("adjusted_by_name") val adjustedByName: String? = null,
+    @SerialName("adjusted_at") val adjustedAt: String = ""
 )
 
 @Serializable
@@ -102,8 +135,23 @@ data class MonthlyReportRow(
     @SerialName("estimated_salary") val estimatedSalary: Double = 0.0,
     @SerialName("leave_balance") val leaveBalance: Double = 0.0,
     @SerialName("absent_days") val absentDays: Double? = null,
-    @SerialName("payout_amount") val payoutAmount: Double? = null
-)
+    @SerialName("payout_amount") val payoutAmount: Double? = null,
+    val allowances: Double = 0.0,
+    @SerialName("pf_deduction") val pfDeduction: Double = 0.0,
+    @SerialName("gratuity_deduction") val gratuityDeduction: Double = 0.0,
+    @SerialName("other_deductions") val otherDeductions: Double = 0.0,
+    @SerialName("adjusted_payable") val adjustedPayable: Double? = null,
+    @SerialName("is_shortfall_adjusted") val isShortfallAdjusted: Boolean = false
+) {
+    val totalDeductions: Double
+        get() = pfDeduction + gratuityDeduction + otherDeductions
+
+    val effectiveBasePayable: Double
+        get() = adjustedPayable ?: (payoutAmount ?: estimatedSalary)
+
+    val netPayable: Double
+        get() = (effectiveBasePayable + allowances - totalDeductions).coerceAtLeast(0.0)
+}
 
 enum class RealtimeStatus {
     CONNECTING,

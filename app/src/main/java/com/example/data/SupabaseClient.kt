@@ -6,6 +6,8 @@ import com.example.model.Employee
 import com.example.model.MonthlyLeaveCalendarRow
 import com.example.model.MonthlyReportRow
 import com.example.model.RealtimeStatus
+import com.example.model.SalaryProfile
+import com.example.model.ShortfallAdjustment
 import com.example.model.SupabaseConfigState
 import com.example.model.WorkLocation
 import io.ktor.client.HttpClient
@@ -15,6 +17,7 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -481,6 +484,18 @@ class SupabaseClient(private val prefs: AppPreferences) {
         }
     }
 
+    suspend fun deleteWorkLocation(id: String) {
+        val resp = executeWithAuthRetry { config, token ->
+            httpClient.delete("${config.url}/rest/v1/work_locations") {
+                applySupabaseHeaders(config, token)
+                parameter("id", "eq.$id")
+            }
+        }
+        if (!resp.status.isSuccess()) {
+            throw SupabaseException(parseError(resp), resp.status.value)
+        }
+    }
+
     // --- Monthly Leave Calendar ---
 
     suspend fun fetchMonthlyLeaveCalendar(): List<MonthlyLeaveCalendarRow> {
@@ -598,7 +613,10 @@ class SupabaseClient(private val prefs: AppPreferences) {
         checkOutTime: String?,
         status: String,
         remarks: String?,
-        reason: String
+        reason: String,
+        actionByName: String? = null,
+        actionLabel: String? = null,
+        actionAt: String? = null
     ) {
         callRpcRaw(
             "admin_upsert_attendance",
@@ -613,6 +631,29 @@ class SupabaseClient(private val prefs: AppPreferences) {
                 put("p_reason", reason)
             }
         )
+        if (!actionLabel.isNullOrBlank() || !actionByName.isNullOrBlank()) {
+            runCatching {
+                val payload = buildJsonObject {
+                    if (!actionByName.isNullOrBlank()) put("action_by_name", actionByName)
+                    if (!actionLabel.isNullOrBlank()) put("action_label", actionLabel)
+                    if (!actionAt.isNullOrBlank()) put("action_at", actionAt)
+                }
+                executeWithAuthRetry { config, token ->
+                    httpClient.patch("${config.url}/rest/v1/attendance") {
+                        applySupabaseHeaders(config, token)
+                        contentType(ContentType.Application.Json)
+                        header("Prefer", "return=minimal")
+                        if (!id.isNullOrBlank()) {
+                            parameter("id", "eq.$id")
+                        } else {
+                            parameter("employee_id", "eq.$employeeId")
+                            parameter("attendance_date", "eq.$attendanceDate")
+                        }
+                        setBody(payload)
+                    }
+                }
+            }
+        }
     }
 
     suspend fun adminAdjustLeave(
@@ -636,7 +677,11 @@ class SupabaseClient(private val prefs: AppPreferences) {
         employeeId: String,
         monthlySalary: Double,
         monthlyLeaveQuota: Double = 1.5,
-        reason: String
+        reason: String,
+        allowances: Double = 0.0,
+        pfDeduction: Double = 0.0,
+        gratuityDeduction: Double = 0.0,
+        otherDeductions: Double = 0.0
     ) {
         callRpcRaw(
             "admin_set_salary_profile",
@@ -647,6 +692,77 @@ class SupabaseClient(private val prefs: AppPreferences) {
                 put("p_reason", reason)
             }
         )
+        val netSalary = (monthlySalary + allowances - pfDeduction - gratuityDeduction - otherDeductions)
+            .coerceAtLeast(0.0)
+        runCatching {
+            executeWithAuthRetry { config, token ->
+                httpClient.patch("${config.url}/rest/v1/salary_profiles") {
+                    applySupabaseHeaders(config, token)
+                    contentType(ContentType.Application.Json)
+                    header("Prefer", "return=minimal")
+                    parameter("employee_id", "eq.$employeeId")
+                    setBody(
+                        buildJsonObject {
+                            put("allowances", allowances)
+                            put("pf_deduction", pfDeduction)
+                            put("gratuity_deduction", gratuityDeduction)
+                            put("other_deductions", otherDeductions)
+                            put("net_salary", netSalary)
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    suspend fun fetchSalaryProfiles(): List<SalaryProfile> {
+        val resp = executeWithAuthRetry { config, token ->
+            httpClient.get("${config.url}/rest/v1/salary_profiles") {
+                applySupabaseHeaders(config, token)
+                parameter("select", "*")
+            }
+        }
+        if (!resp.status.isSuccess()) return emptyList()
+        return runCatching { json.decodeFromString<List<SalaryProfile>>(resp.bodyAsText()) }.getOrDefault(emptyList())
+    }
+
+    suspend fun fetchShortfallAdjustments(monthKey: String): List<ShortfallAdjustment> {
+        val resp = executeWithAuthRetry { config, token ->
+            httpClient.get("${config.url}/rest/v1/monthly_shortfall_adjustments") {
+                applySupabaseHeaders(config, token)
+                parameter("select", "*")
+                parameter("month_key", "eq.$monthKey")
+            }
+        }
+        if (!resp.status.isSuccess()) return emptyList()
+        return runCatching { json.decodeFromString<List<ShortfallAdjustment>>(resp.bodyAsText()) }.getOrDefault(emptyList())
+    }
+
+    suspend fun saveShortfallAdjustment(adjustment: ShortfallAdjustment) {
+        val payload = buildJsonObject {
+            put("month_key", adjustment.monthKey)
+            put("employee_id", adjustment.employeeId)
+            put("leave_delta", adjustment.leaveDelta)
+            put("previous_leave_balance", adjustment.previousLeaveBalance)
+            put("new_leave_balance", adjustment.newLeaveBalance)
+            put("original_payable", adjustment.originalPayable)
+            put("adjusted_payable", adjustment.adjustedPayable)
+            if (adjustment.reason.isNullOrBlank()) put("reason", JsonNull) else put("reason", adjustment.reason)
+            if (adjustment.adjustedByName.isNullOrBlank()) put("adjusted_by_name", JsonNull) else put("adjusted_by_name", adjustment.adjustedByName)
+            put("adjusted_at", adjustment.adjustedAt.ifBlank { java.time.Instant.now().toString() })
+        }
+        val resp = executeWithAuthRetry { config, token ->
+            httpClient.post("${config.url}/rest/v1/monthly_shortfall_adjustments") {
+                applySupabaseHeaders(config, token)
+                contentType(ContentType.Application.Json)
+                header("Prefer", "resolution=merge-duplicates,return=minimal")
+                parameter("on_conflict", "month_key,employee_id")
+                setBody(payload)
+            }
+        }
+        if (!resp.status.isSuccess()) {
+            throw SupabaseException(parseError(resp), resp.status.value)
+        }
     }
 
     suspend fun adminSetMonthLeaveQuota(

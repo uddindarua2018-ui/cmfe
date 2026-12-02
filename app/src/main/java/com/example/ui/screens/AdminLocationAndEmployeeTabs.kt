@@ -83,6 +83,7 @@ import kotlin.math.roundToInt
 fun AdminLocationsTab(
     locations: List<WorkLocation>,
     supabase: SupabaseClient,
+    onLocationDeletedLocally: (String) -> Unit = {},
     onReload: suspend () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -94,6 +95,7 @@ fun AdminLocationsTab(
     var locActive by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<FeedbackMessage?>(null) }
+    var deleteLocationTarget by remember { mutableStateOf<WorkLocation?>(null) }
 
     fun resetForm() {
         editLocId = ""
@@ -292,26 +294,85 @@ fun AdminLocationsTab(
                                 color = if (loc.isActive) Emerald700 else Slate400
                             )
                         }
-                        OutlinedButton(
-                            onClick = {
-                                editLocId = loc.id.orEmpty()
-                                locName = loc.name
-                                locLat = loc.lat.toString()
-                                locLng = loc.lng.toString()
-                                locRadius = loc.radiusM.roundToInt().toString()
-                                locActive = loc.isActive
-                                msg = null
-                            },
-                            shape = RoundedCornerShape(8.dp)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Edit", fontSize = 12.sp)
+                            OutlinedButton(
+                                onClick = {
+                                    editLocId = loc.id.orEmpty()
+                                    locName = loc.name
+                                    locLat = loc.lat.toString()
+                                    locLng = loc.lng.toString()
+                                    locRadius = loc.radiusM.roundToInt().toString()
+                                    locActive = loc.isActive
+                                    msg = null
+                                },
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Edit", fontSize = 12.sp)
+                            }
+                            if (!loc.id.isNullOrBlank()) {
+                                IconButton(
+                                    onClick = { deleteLocationTarget = loc },
+                                    enabled = !busy
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Delete,
+                                        contentDescription = "Delete ${loc.name}",
+                                        tint = Red600
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+    }
+
+    val locToDelete = deleteLocationTarget
+    if (locToDelete != null && !locToDelete.id.isNullOrBlank()) {
+        AlertDialog(
+            onDismissRequest = { deleteLocationTarget = null },
+            title = { Text("Delete this location?") },
+            text = {
+                Text("Remove geofence location \"${locToDelete.name}\" (${locToDelete.radiusM.roundToInt()}m radius) permanently?")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val idToDelete = locToDelete.id
+                        scope.launch {
+                            busy = true
+                            runCatching {
+                                supabase.deleteWorkLocation(idToDelete)
+                                if (editLocId == idToDelete) {
+                                    resetForm()
+                                }
+                                onLocationDeletedLocally(idToDelete)
+                                deleteLocationTarget = null
+                                msg = FeedbackMessage("Deleted location \"${locToDelete.name}\".", isError = false)
+                                onReload()
+                            }.onFailure { err ->
+                                deleteLocationTarget = null
+                                msg = FeedbackMessage("Delete failed: ${err.message}", isError = true)
+                            }
+                            busy = false
+                        }
+                    },
+                    enabled = !busy,
+                    colors = ButtonDefaults.buttonColors(containerColor = Red600)
+                ) {
+                    Text(if (busy) "Deleting..." else "Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteLocationTarget = null }) { Text("Cancel") }
+            }
+        )
     }
 }
 

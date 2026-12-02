@@ -46,6 +46,7 @@ import com.example.model.FeedbackMessage
 import com.example.ui.components.FeedbackBanner
 import com.example.ui.components.KpiMetricCard
 import com.example.ui.components.MonthYearPickerDialog
+import com.example.ui.theme.Emerald700
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.Red700
 import com.example.ui.theme.Slate200
@@ -53,6 +54,7 @@ import com.example.ui.theme.Slate500
 import com.example.ui.theme.Slate600
 import com.example.ui.theme.Slate900
 import com.example.ui.theme.Teal700
+import com.example.util.TimeAndGeo
 import com.example.viewmodel.MonthlySummaryUiState
 import com.example.viewmodel.formatDayCount
 
@@ -174,12 +176,66 @@ fun MonthlySummaryScreen(
         }
 
         KpiMetricCard(
-            title = "Estimated Payout",
+            title = "Net Estimated Payout",
             value = summary.payout,
             icon = Icons.Filled.AccountBalanceWallet,
             iconTint = Teal700,
             modifier = Modifier.fillMaxWidth()
         )
+
+        if (summary.baseSalary > 0 || summary.allowances > 0 || summary.totalDeductions > 0) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, Slate200),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("Salary & Statutory Breakdown", style = MaterialTheme.typography.titleSmall, color = Slate900)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Payable Base", style = MaterialTheme.typography.bodySmall, color = Slate600)
+                        Text(TimeAndGeo.formatInr(summary.baseSalary), fontFamily = MonoFontFamily, style = MaterialTheme.typography.bodySmall, color = Slate900)
+                    }
+                    if (summary.adjustedPayable != null) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Shortfall Adjusted Payable", style = MaterialTheme.typography.bodySmall, color = Emerald700)
+                            Text(TimeAndGeo.formatInr(summary.adjustedPayable), fontFamily = MonoFontFamily, style = MaterialTheme.typography.bodySmall, color = Emerald700)
+                        }
+                    }
+                    if (summary.allowances > 0) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Allowances", style = MaterialTheme.typography.bodySmall, color = Emerald700)
+                            Text("+${TimeAndGeo.formatInr(summary.allowances)}", fontFamily = MonoFontFamily, style = MaterialTheme.typography.bodySmall, color = Emerald700)
+                        }
+                    }
+                    if (summary.pfDeduction > 0) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("PF Deduction", style = MaterialTheme.typography.bodySmall, color = Slate600)
+                            Text("-${TimeAndGeo.formatInr(summary.pfDeduction)}", fontFamily = MonoFontFamily, style = MaterialTheme.typography.bodySmall, color = Red700)
+                        }
+                    }
+                    if (summary.gratuityDeduction > 0) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Gratuity Deduction", style = MaterialTheme.typography.bodySmall, color = Slate600)
+                            Text("-${TimeAndGeo.formatInr(summary.gratuityDeduction)}", fontFamily = MonoFontFamily, style = MaterialTheme.typography.bodySmall, color = Red700)
+                        }
+                    }
+                    if (summary.otherDeductions > 0) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Other Deductions", style = MaterialTheme.typography.bodySmall, color = Slate600)
+                            Text("-${TimeAndGeo.formatInr(summary.otherDeductions)}", fontFamily = MonoFontFamily, style = MaterialTheme.typography.bodySmall, color = Red700)
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Total Deductions", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = Red700)
+                        Text("-${TimeAndGeo.formatInr(summary.totalDeductions)}", fontFamily = MonoFontFamily, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = Red700)
+                    }
+                }
+            }
+        }
 
         Card(
             modifier = Modifier.fillMaxWidth(),

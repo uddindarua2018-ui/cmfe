@@ -45,15 +45,18 @@ import com.example.model.AttendanceStatus
 import com.example.model.Employee
 import com.example.model.FeedbackMessage
 import com.example.model.MonthlyLeaveCalendarRow
+import com.example.model.SalaryProfile
 import com.example.ui.components.AttendDeskDatePickerDialog
 import com.example.ui.components.AttendDeskTimePickerDialog
 import com.example.ui.components.FeedbackBanner
 import com.example.ui.components.MonthYearPickerDialog
+import com.example.ui.theme.Emerald700
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.Red200
 import com.example.ui.theme.Red50
 import com.example.ui.theme.Red700
 import com.example.ui.theme.Slate200
+import com.example.ui.theme.Slate50
 import com.example.ui.theme.Slate500
 import com.example.ui.theme.Slate600
 import com.example.ui.theme.Slate800
@@ -63,11 +66,13 @@ import com.example.ui.theme.Teal800
 import com.example.util.TimeAndGeo
 import com.example.viewmodel.formatDayCount
 import kotlinx.coroutines.launch
+import java.time.Instant
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminCorrectionTab(
     employees: List<Employee>,
+    currentAdmin: Employee? = null,
     supabase: SupabaseClient,
     onDataChanged: suspend () -> Unit
 ) {
@@ -100,6 +105,24 @@ fun AdminCorrectionTab(
             return
         }
         val finalStatus = overrideStatus ?: status
+        val checkInIso = TimeAndGeo.combineDateAndTimeToISO(date, inTime)
+        val checkOutIso = TimeAndGeo.combineDateAndTimeToISO(date, outTime)
+        val adminName = currentAdmin?.fullName?.trim()?.ifBlank { null }
+            ?: currentAdmin?.employeeCode
+            ?: "Admin"
+        val actionLabel = TimeAndGeo.buildAdminActionLabel(
+            adminName = adminName,
+            previousRecord = null,
+            newStatus = finalStatus.apiValue,
+            newCheckInIso = checkInIso,
+            newCheckOutIso = checkOutIso
+        )
+        val actionAtIso = Instant.now().toString()
+        val finalRemarks = TimeAndGeo.mergeRemarksWithAdminAttribution(
+            remarks = remarks.trim().ifBlank { null },
+            actionLabel = actionLabel,
+            actionAtIso = actionAtIso
+        )
         scope.launch {
             busy = true
             runCatching {
@@ -107,13 +130,16 @@ fun AdminCorrectionTab(
                     id = null,
                     employeeId = empId,
                     attendanceDate = date,
-                    checkInTime = TimeAndGeo.combineDateAndTimeToISO(date, inTime),
-                    checkOutTime = TimeAndGeo.combineDateAndTimeToISO(date, outTime),
+                    checkInTime = checkInIso,
+                    checkOutTime = checkOutIso,
                     status = finalStatus.apiValue,
-                    remarks = remarks.trim().ifBlank { null },
-                    reason = reason.trim()
+                    remarks = finalRemarks,
+                    reason = reason.trim(),
+                    actionByName = adminName,
+                    actionLabel = actionLabel,
+                    actionAt = actionAtIso
                 )
-                msg = FeedbackMessage("Attendance (${finalStatus.apiValue}) saved.", false)
+                msg = FeedbackMessage("Attendance (${finalStatus.apiValue}) saved ($actionLabel).", false)
                 inTime = ""
                 outTime = ""
                 remarks = ""
@@ -285,17 +311,48 @@ fun AdminCorrectionTab(
 fun AdminLeaveAndSalaryTab(
     employees: List<Employee>,
     currentEmployeeId: String,
+    salaryProfiles: Map<String, SalaryProfile> = emptyMap(),
     supabase: SupabaseClient,
+    onSalaryProfileUpdated: (SalaryProfile) -> Unit = {},
     onDataChanged: suspend () -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var empId by remember { mutableStateOf("") }
     var leaveDelta by remember { mutableStateOf("") }
     var monthlySalary by remember { mutableStateOf("") }
+    var allowancesText by remember { mutableStateOf("") }
+    var pfText by remember { mutableStateOf("") }
+    var gratuityText by remember { mutableStateOf("") }
+    var otherDeductionsText by remember { mutableStateOf("") }
     var reason by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<FeedbackMessage?>(null) }
     var empExpanded by remember { mutableStateOf(false) }
+
+    fun populateProfileFields(targetEmpId: String) {
+        val prof = salaryProfiles[targetEmpId]
+        if (prof != null) {
+            monthlySalary = if (prof.monthlySalary > 0) prof.monthlySalary.toString() else ""
+            allowancesText = if (prof.allowances > 0) prof.allowances.toString() else ""
+            pfText = if (prof.pfDeduction > 0) prof.pfDeduction.toString() else ""
+            gratuityText = if (prof.gratuityDeduction > 0) prof.gratuityDeduction.toString() else ""
+            otherDeductionsText = if (prof.otherDeductions > 0) prof.otherDeductions.toString() else ""
+        } else {
+            monthlySalary = ""
+            allowancesText = ""
+            pfText = ""
+            gratuityText = ""
+            otherDeductionsText = ""
+        }
+    }
+
+    val baseSalVal = monthlySalary.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+    val allowancesVal = allowancesText.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+    val pfVal = pfText.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+    val gratuityVal = gratuityText.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+    val otherDedVal = otherDeductionsText.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+    val totalDeductionsVal = pfVal + gratuityVal + otherDedVal
+    val netSalaryPreview = (baseSalVal + allowancesVal - totalDeductionsVal).coerceAtLeast(0.0)
 
     Column(
         modifier = Modifier
@@ -310,7 +367,7 @@ fun AdminLeaveAndSalaryTab(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Leave Adjustment (+/-) & Salary Setup", style = MaterialTheme.typography.titleMedium, color = Slate900)
+                Text("Leave Adjustment (+/-) & Statutory Salary Setup", style = MaterialTheme.typography.titleMedium, color = Slate900)
 
                 ExposedDropdownMenuBox(expanded = empExpanded, onExpandedChange = { empExpanded = !empExpanded }) {
                     val selected = employees.firstOrNull { it.id == empId }
@@ -330,6 +387,7 @@ fun AdminLeaveAndSalaryTab(
                                 text = { Text("${e.employeeCode} - ${e.fullName}") },
                                 onClick = {
                                     empId = e.id
+                                    populateProfileFields(e.id)
                                     empExpanded = false
                                 }
                             )
@@ -351,7 +409,7 @@ fun AdminLeaveAndSalaryTab(
                     OutlinedTextField(
                         value = monthlySalary,
                         onValueChange = { monthlySalary = it },
-                        label = { Text("Monthly Salary (₹)") },
+                        label = { Text("Base Salary (₹)") },
                         placeholder = { Text("25000") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -360,11 +418,81 @@ fun AdminLeaveAndSalaryTab(
                     )
                 }
 
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = allowancesText,
+                        onValueChange = { allowancesText = it },
+                        label = { Text("Allowances (₹)") },
+                        placeholder = { Text("0") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = MonoFontFamily),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = pfText,
+                        onValueChange = { pfText = it },
+                        label = { Text("PF (₹)") },
+                        placeholder = { Text("1800") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = MonoFontFamily),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = gratuityText,
+                        onValueChange = { gratuityText = it },
+                        label = { Text("Gratuity (₹)") },
+                        placeholder = { Text("1200") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = MonoFontFamily),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = otherDeductionsText,
+                        onValueChange = { otherDeductionsText = it },
+                        label = { Text("Other Ded. (₹)") },
+                        placeholder = { Text("0") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = MonoFontFamily),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                if (baseSalVal > 0 || allowancesVal > 0 || totalDeductionsVal > 0) {
+                    androidx.compose.material3.Surface(
+                        color = Slate50,
+                        border = BorderStroke(1.dp, Slate200),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Gross (Base + Allowances)", style = MaterialTheme.typography.bodySmall, color = Slate600)
+                                Text(TimeAndGeo.formatInr(baseSalVal + allowancesVal), fontFamily = MonoFontFamily, style = MaterialTheme.typography.bodySmall, color = Slate900)
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Total Deductions (PF + Gratuity + Other)", style = MaterialTheme.typography.bodySmall, color = Red700)
+                                Text("-${TimeAndGeo.formatInr(totalDeductionsVal)}", fontFamily = MonoFontFamily, style = MaterialTheme.typography.bodySmall, color = Red700)
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Net Monthly Salary", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Slate900)
+                                Text(TimeAndGeo.formatInr(netSalaryPreview), fontFamily = MonoFontFamily, fontWeight = FontWeight.Bold, color = Emerald700)
+                            }
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = reason,
                     onValueChange = { reason = it },
                     label = { Text("Reason (required for leave adjustment)") },
-                    placeholder = { Text("Opening balance / Salary revision") },
+                    placeholder = { Text("Opening balance / Statutory salary setup") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -414,21 +542,47 @@ fun AdminLeaveAndSalaryTab(
                             if (busy) return@Button
                             msg = null
                             val sal = monthlySalary.toDoubleOrNull()
+                            val allow = allowancesText.ifBlank { "0" }.toDoubleOrNull()
+                            val pf = pfText.ifBlank { "0" }.toDoubleOrNull()
+                            val grat = gratuityText.ifBlank { "0" }.toDoubleOrNull()
+                            val other = otherDeductionsText.ifBlank { "0" }.toDoubleOrNull()
                             when {
                                 empId.isBlank() -> msg = FeedbackMessage("Please select an employee.", true)
                                 sal == null || sal < 0 -> msg = FeedbackMessage("Enter a valid monthly salary.", true)
+                                allow == null || allow < 0 || pf == null || pf < 0 || grat == null || grat < 0 || other == null || other < 0 ->
+                                    msg = FeedbackMessage("Enter valid non-negative statutory amounts.", true)
                                 else -> scope.launch {
                                     busy = true
                                     runCatching {
+                                        val existingQuota = salaryProfiles[empId]?.monthlyLeaveQuota ?: 1.5
                                         supabase.adminSetSalaryProfile(
                                             employeeId = empId,
                                             monthlySalary = sal,
-                                            reason = reason.trim().ifBlank { "Monthly salary updated" }
+                                            monthlyLeaveQuota = existingQuota,
+                                            reason = reason.trim().ifBlank { "Statutory salary profile updated" },
+                                            allowances = allow,
+                                            pfDeduction = pf,
+                                            gratuityDeduction = grat,
+                                            otherDeductions = other
+                                        )
+                                        val net = (sal + allow - pf - grat - other).coerceAtLeast(0.0)
+                                        onSalaryProfileUpdated(
+                                            SalaryProfile(
+                                                employeeId = empId,
+                                                monthlySalary = sal,
+                                                monthlyLeaveQuota = existingQuota,
+                                                allowances = allow,
+                                                pfDeduction = pf,
+                                                gratuityDeduction = grat,
+                                                otherDeductions = other,
+                                                netSalary = net
+                                            )
                                         )
                                         msg = FeedbackMessage(
-                                            "Salary profile saved (${TimeAndGeo.formatInr(sal)}/month).",
+                                            "Salary saved. Net Payable: ${TimeAndGeo.formatInr(net)}/month (Ded: ${TimeAndGeo.formatInr(pf + grat + other)}).",
                                             false
                                         )
+                                        onDataChanged()
                                     }.onFailure { err ->
                                         msg = FeedbackMessage("Salary save error: ${err.message}", true)
                                     }

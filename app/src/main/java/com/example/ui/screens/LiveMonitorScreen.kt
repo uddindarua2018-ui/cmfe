@@ -104,6 +104,7 @@ fun LiveMonitorScreen(
     lastSyncedAt: String?,
     activityEvents: List<RealtimeActivityEvent>,
     loading: Boolean,
+    currentAdmin: Employee? = null,
     supabase: SupabaseClient,
     onRefresh: suspend () -> Unit
 ) {
@@ -489,6 +490,23 @@ fun LiveMonitorScreen(
                                         color = Slate500
                                     )
                                 }
+                                val adminAttr = TimeAndGeo.extractAdminAttribution(rec)
+                                if (!adminAttr.isNullOrBlank()) {
+                                    Surface(
+                                        color = Teal50,
+                                        border = BorderStroke(1.dp, Teal200),
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = adminAttr,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Medium,
+                                            color = Teal800,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
                             }
 
                             Row(
@@ -582,6 +600,7 @@ fun LiveMonitorScreen(
         employee = editTarget?.second,
         record = editTarget?.first,
         defaultDate = selectedDate,
+        currentAdmin = currentAdmin,
         supabase = supabase,
         onDismiss = { editTarget = null },
         onSaved = onRefresh

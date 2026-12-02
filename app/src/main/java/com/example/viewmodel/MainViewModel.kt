@@ -14,6 +14,8 @@ import com.example.model.GpsCoords
 import com.example.model.MonthlyReportRow
 import com.example.model.RealtimeActivityEvent
 import com.example.model.RealtimeStatus
+import com.example.model.SalaryProfile
+import com.example.model.ShortfallAdjustment
 import com.example.util.TimeAndGeo
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -233,13 +235,103 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun loadCalendarAndLocations() = coroutineScope {
         val calDef = async { runCatching { supabase.fetchMonthlyLeaveCalendar() }.getOrNull() }
         val locDef = async { runCatching { supabase.fetchAllWorkLocations() }.getOrNull() }
+        val salDef = async { runCatching { supabase.fetchSalaryProfiles() }.getOrNull() }
         val cals = calDef.await()
         val locs = locDef.await()
+        val sals = salDef.await()
         _uiState.update { state ->
             state.copy(
                 calendarRows = cals ?: state.calendarRows,
                 allLocations = locs ?: state.allLocations,
-                activeLocations = locs?.filter { it.isActive } ?: state.activeLocations
+                activeLocations = locs?.filter { it.isActive } ?: state.activeLocations,
+                salaryProfiles = if (!sals.isNullOrEmpty()) sals.associateBy { it.employeeId } else state.salaryProfiles
+            )
+        }
+    }
+
+    fun removeWorkLocationLocally(locationId: String) {
+        _uiState.update { state ->
+            state.copy(
+                allLocations = state.allLocations.filterNot { it.id == locationId },
+                activeLocations = state.activeLocations.filterNot { it.id == locationId }
+            )
+        }
+    }
+
+    fun updateSalaryProfileLocally(profile: SalaryProfile) {
+        _uiState.update { state ->
+            val nextProfiles = state.salaryProfiles + (profile.employeeId to profile)
+            val updatedPayrollRows = state.payroll.rows.map { row ->
+                if (row.employeeId == profile.employeeId) {
+                    row.copy(
+                        monthlySalary = profile.monthlySalary,
+                        allowances = profile.allowances,
+                        pfDeduction = profile.pfDeduction,
+                        gratuityDeduction = profile.gratuityDeduction,
+                        otherDeductions = profile.otherDeductions
+                    )
+                } else {
+                    row
+                }
+            }
+            val updatedShortfallRows = state.shortfallRows.map { row ->
+                if (row.employeeId == profile.employeeId) {
+                    row.copy(
+                        monthlySalary = profile.monthlySalary,
+                        allowances = profile.allowances,
+                        pfDeduction = profile.pfDeduction,
+                        gratuityDeduction = profile.gratuityDeduction,
+                        otherDeductions = profile.otherDeductions
+                    )
+                } else {
+                    row
+                }
+            }
+            state.copy(
+                salaryProfiles = nextProfiles,
+                payroll = state.payroll.copy(rows = updatedPayrollRows),
+                shortfallRows = updatedShortfallRows
+            )
+        }
+    }
+
+    fun recordShortfallAdjustmentLocally(adjustment: ShortfallAdjustment) {
+        _uiState.update { state ->
+            val nextAdjustments = if (state.shortfallMonthKey == adjustment.monthKey) {
+                state.shortfallAdjustments + (adjustment.employeeId to adjustment)
+            } else {
+                state.shortfallAdjustments
+            }
+            val updatedShortfallRows = state.shortfallRows.map { row ->
+                if (row.employeeId == adjustment.employeeId) {
+                    row.copy(
+                        leaveBalance = adjustment.newLeaveBalance,
+                        adjustedPayable = adjustment.adjustedPayable,
+                        isShortfallAdjusted = true
+                    )
+                } else {
+                    row
+                }
+            }
+            val updatedPayrollRows = if (state.payroll.monthKey == adjustment.monthKey) {
+                state.payroll.rows.map { row ->
+                    if (row.employeeId == adjustment.employeeId) {
+                        row.copy(
+                            leaveBalance = adjustment.newLeaveBalance,
+                            adjustedPayable = adjustment.adjustedPayable,
+                            isShortfallAdjusted = true
+                        )
+                    } else {
+                        row
+                    }
+                }
+            } else {
+                state.payroll.rows
+            }
+            state.copy(
+                shortfallAdjustments = nextAdjustments,
+                shortfallRows = updatedShortfallRows,
+                payroll = state.payroll.copy(rows = updatedPayrollRows)
             )
         }
     }
@@ -328,6 +420,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
 
+                val profiles = runCatching { supabase.fetchSalaryProfiles() }.getOrDefault(emptyList())
+                val adjustments = runCatching { supabase.fetchShortfallAdjustments(targetMonth) }.getOrDefault(emptyList())
+                val profileMap = profiles.associateBy { it.employeeId }
+                val adjMap = adjustments.associateBy { it.employeeId }
+                val empProfile = profileMap[emp.id]
+                val empAdj = adjMap[emp.id]
+
                 if (row == null) {
                     val bal = runCatching { supabase.getEmployeeLeaveBalance(emp.id) }.getOrDefault(0.0)
                     val lastDay = TimeAndGeo.getDaysInMonth(targetMonth)
@@ -366,14 +465,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                 } else {
-                    val attTotal = row.presentDays + row.halfDays * 0.5
-                    val leaveTotal = if (row.leaveDays > 0) row.leaveDays else row.paidLeaveUsed
-                    val absentTotal = if (row.unpaidLeaveDays > 0) row.unpaidLeaveDays else (row.absentDays ?: 0.0)
-                    val payoutVal = row.payoutAmount ?: row.estimatedSalary
+                    val mergedRow = mergeReportRowWithStatutoryAndShortfall(row, empProfile, empAdj)
+                    val attTotal = mergedRow.presentDays + mergedRow.halfDays * 0.5
+                    val leaveTotal = if (mergedRow.leaveDays > 0) mergedRow.leaveDays else mergedRow.paidLeaveUsed
+                    val absentTotal = if (mergedRow.unpaidLeaveDays > 0) mergedRow.unpaidLeaveDays else (mergedRow.absentDays ?: 0.0)
+                    val basePayable = mergedRow.effectiveBasePayable
+                    val netPayable = mergedRow.netPayable
                     val detailParts = listOfNotNull(
-                        "Month Rule: ${formatDayCount(row.holidayDays)}d",
-                        "Payable: ${formatDayCount(row.payableDays)}d",
-                        if (row.monthlySalary > 0) "Monthly Rate: ${TimeAndGeo.formatInr(row.monthlySalary)}" else null
+                        "Month Rule: ${formatDayCount(mergedRow.holidayDays)}d",
+                        "Payable: ${formatDayCount(mergedRow.payableDays)}d",
+                        if (mergedRow.monthlySalary > 0) "Monthly Rate: ${TimeAndGeo.formatInr(mergedRow.monthlySalary)}" else null,
+                        if (mergedRow.adjustedPayable != null) "Shortfall Adjusted: ${TimeAndGeo.formatInr(mergedRow.adjustedPayable)}" else null
                     )
                     _uiState.update {
                         it.copy(
@@ -383,9 +485,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 attendance = "${formatDayCount(attTotal)}d",
                                 leave = "${formatDayCount(leaveTotal)}d",
                                 absent = "${formatDayCount(absentTotal)}d",
-                                balance = row.leaveBalance,
-                                payout = if (payoutVal > 0) TimeAndGeo.formatInr(payoutVal) else "Admin Setup Pending",
-                                detail = detailParts.joinToString(" · ")
+                                balance = mergedRow.leaveBalance,
+                                payout = if (netPayable > 0 || basePayable > 0) TimeAndGeo.formatInr(netPayable) else "Admin Setup Pending",
+                                detail = detailParts.joinToString(" · "),
+                                baseSalary = basePayable,
+                                allowances = mergedRow.allowances,
+                                pfDeduction = mergedRow.pfDeduction,
+                                gratuityDeduction = mergedRow.gratuityDeduction,
+                                otherDeductions = mergedRow.otherDeductions,
+                                totalDeductions = mergedRow.totalDeductions,
+                                adjustedPayable = mergedRow.adjustedPayable
                             )
                         )
                     }
@@ -420,14 +529,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             try {
-                val list = supabase.getMonthlyReportAndPayroll(targetMonth, startDay, endDay)
-                _uiState.update {
-                    it.copy(
-                        payroll = it.payroll.copy(
-                            rows = list,
+                val (rawList, profileMap, adjMap) = coroutineScope {
+                    val repDef = async { supabase.getMonthlyReportAndPayroll(targetMonth, startDay, endDay) }
+                    val profDef = async { runCatching { supabase.fetchSalaryProfiles() }.getOrDefault(emptyList()) }
+                    val adjDef = async { runCatching { supabase.fetchShortfallAdjustments(targetMonth) }.getOrDefault(emptyList()) }
+                    Triple(
+                        repDef.await(),
+                        profDef.await().associateBy { it.employeeId },
+                        adjDef.await().associateBy { it.employeeId }
+                    )
+                }
+                val merged = rawList.map { row ->
+                    val empId = resolveEmployeeId(row)
+                    mergeReportRowWithStatutoryAndShortfall(
+                        row = row,
+                        profile = empId?.let { profileMap[it] },
+                        adjustment = empId?.let { adjMap[it] }
+                    )
+                }
+                _uiState.update { state ->
+                    state.copy(
+                        salaryProfiles = if (profileMap.isNotEmpty()) profileMap else state.salaryProfiles,
+                        shortfallAdjustments = if (state.shortfallMonthKey == targetMonth && adjMap.isNotEmpty()) adjMap else state.shortfallAdjustments,
+                        payroll = state.payroll.copy(
+                            rows = merged,
                             loading = false,
                             feedback = com.example.model.FeedbackMessage(
-                                "Loaded report for $targetMonth (${list.size} employees).",
+                                "Loaded report for $targetMonth (${merged.size} employees).",
                                 isError = false
                             )
                         )
@@ -454,15 +582,76 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun loadShortfallReport(monthKey: String, onError: (String) -> Unit) {
         val targetMonth = monthKey.ifBlank { TimeAndGeo.getCurrentMonthIST() }
         viewModelScope.launch {
-            _uiState.update { it.copy(shortfallLoading = true) }
+            _uiState.update { it.copy(shortfallLoading = true, shortfallMonthKey = targetMonth) }
             try {
-                val list = supabase.getMonthlyReportAndPayroll(targetMonth, 1, 31)
-                _uiState.update { it.copy(shortfallRows = list, shortfallLoading = false) }
+                val (rawList, profileMap, adjMap) = coroutineScope {
+                    val repDef = async { supabase.getMonthlyReportAndPayroll(targetMonth, 1, 31) }
+                    val profDef = async { runCatching { supabase.fetchSalaryProfiles() }.getOrDefault(emptyList()) }
+                    val adjDef = async { runCatching { supabase.fetchShortfallAdjustments(targetMonth) }.getOrDefault(emptyList()) }
+                    Triple(
+                        repDef.await(),
+                        profDef.await().associateBy { it.employeeId },
+                        adjDef.await().associateBy { it.employeeId }
+                    )
+                }
+                val existingLocal = if (_uiState.value.shortfallMonthKey == targetMonth) {
+                    _uiState.value.shortfallAdjustments
+                } else {
+                    emptyMap()
+                }
+                val combinedAdj = existingLocal + adjMap
+                val merged = rawList.map { row ->
+                    val empId = resolveEmployeeId(row)
+                    mergeReportRowWithStatutoryAndShortfall(
+                        row = row,
+                        profile = empId?.let { profileMap[it] },
+                        adjustment = empId?.let { combinedAdj[it] }
+                    )
+                }
+                _uiState.update { state ->
+                    state.copy(
+                        shortfallRows = merged,
+                        shortfallLoading = false,
+                        shortfallMonthKey = targetMonth,
+                        shortfallAdjustments = combinedAdj,
+                        salaryProfiles = if (profileMap.isNotEmpty()) profileMap else state.salaryProfiles
+                    )
+                }
             } catch (err: Throwable) {
                 _uiState.update { it.copy(shortfallLoading = false) }
                 onError("Failed to load month-end settlement: ${err.message ?: "Unknown error"}")
             }
         }
+    }
+
+    private fun resolveEmployeeId(row: MonthlyReportRow): String? {
+        if (!row.employeeId.isNullOrBlank()) return row.employeeId
+        return _uiState.value.allEmployees.firstOrNull { it.employeeCode == row.employeeCode }?.id
+    }
+
+    private fun mergeReportRowWithStatutoryAndShortfall(
+        row: MonthlyReportRow,
+        profile: SalaryProfile?,
+        adjustment: ShortfallAdjustment?
+    ): MonthlyReportRow {
+        val allowances = profile?.allowances ?: row.allowances
+        val pf = profile?.pfDeduction ?: row.pfDeduction
+        val gratuity = profile?.gratuityDeduction ?: row.gratuityDeduction
+        val otherDed = profile?.otherDeductions ?: row.otherDeductions
+        val monthlySal = profile?.monthlySalary?.takeIf { it > 0 } ?: row.monthlySalary
+        val adjustedPay = adjustment?.adjustedPayable ?: row.adjustedPayable
+        val isAdjusted = adjustment != null || row.isShortfallAdjusted
+        val leaveBal = adjustment?.newLeaveBalance ?: row.leaveBalance
+        return row.copy(
+            monthlySalary = monthlySal,
+            allowances = allowances,
+            pfDeduction = pf,
+            gratuityDeduction = gratuity,
+            otherDeductions = otherDed,
+            adjustedPayable = adjustedPay,
+            isShortfallAdjusted = isAdjusted,
+            leaveBalance = leaveBal
+        )
     }
 
     // --- Realtime ---

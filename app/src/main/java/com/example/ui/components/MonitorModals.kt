@@ -81,9 +81,13 @@ import com.example.ui.theme.Slate600
 import com.example.ui.theme.Slate700
 import com.example.ui.theme.Slate800
 import com.example.ui.theme.Slate900
+import com.example.ui.theme.Teal200
+import com.example.ui.theme.Teal50
 import com.example.ui.theme.Teal700
+import com.example.ui.theme.Teal800
 import com.example.util.TimeAndGeo
 import kotlinx.coroutines.launch
+import java.time.Instant
 
 @Composable
 fun SelfiePreviewDialog(
@@ -183,6 +187,23 @@ fun SelfiePreviewDialog(
                         )
                     }
 
+                    val adminAttr = TimeAndGeo.extractAdminAttribution(record)
+                    if (!adminAttr.isNullOrBlank()) {
+                        Surface(
+                            color = Teal50,
+                            border = BorderStroke(1.dp, Teal200),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = adminAttr,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Teal800,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+
                     if (record.lat != null && record.lng != null) {
                         HorizontalDivider(color = Slate100)
                         Text(
@@ -191,13 +212,14 @@ fun SelfiePreviewDialog(
                             style = MaterialTheme.typography.bodySmall,
                             color = Slate600
                         )
-                        if (!record.remarks.isNullOrBlank()) {
-                            Text(
-                                text = record.remarks,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Slate500
-                            )
-                        }
+                    }
+                    val cleanRemarks = TimeAndGeo.stripAdminAttributionFromRemarks(record.remarks)
+                    if (cleanRemarks.isNotBlank()) {
+                        Text(
+                            text = cleanRemarks,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Slate500
+                        )
                     }
                 }
             }
@@ -270,6 +292,7 @@ fun AttendanceEditDialog(
     employee: Employee?,
     record: AttendanceRecord?,
     defaultDate: String,
+    currentAdmin: Employee?,
     supabase: SupabaseClient,
     onDismiss: () -> Unit,
     onSaved: suspend () -> Unit
@@ -281,7 +304,9 @@ fun AttendanceEditDialog(
     var inTime by remember(record) { mutableStateOf(TimeAndGeo.toTimeInputValue(record?.checkInTime)) }
     var outTime by remember(record) { mutableStateOf(TimeAndGeo.toTimeInputValue(record?.checkOutTime)) }
     var status by remember(record) { mutableStateOf(AttendanceStatus.fromString(record?.status)) }
-    var remarks by remember(record) { mutableStateOf(record?.remarks.orEmpty()) }
+    var remarks by remember(record) {
+        mutableStateOf(TimeAndGeo.stripAdminAttributionFromRemarks(record?.remarks))
+    }
     var reason by remember(record) { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
@@ -299,6 +324,24 @@ fun AttendanceEditDialog(
             return
         }
         val finalStatus = overrideStatus ?: status
+        val checkInIso = TimeAndGeo.combineDateAndTimeToISO(attDate, inTime)
+        val checkOutIso = TimeAndGeo.combineDateAndTimeToISO(attDate, outTime)
+        val adminName = currentAdmin?.fullName?.trim()?.ifBlank { null }
+            ?: currentAdmin?.employeeCode
+            ?: "Admin"
+        val actionLabel = TimeAndGeo.buildAdminActionLabel(
+            adminName = adminName,
+            previousRecord = record,
+            newStatus = finalStatus.apiValue,
+            newCheckInIso = checkInIso,
+            newCheckOutIso = checkOutIso
+        )
+        val actionAtIso = Instant.now().toString()
+        val finalRemarks = TimeAndGeo.mergeRemarksWithAdminAttribution(
+            remarks = remarks.trim().ifBlank { null },
+            actionLabel = actionLabel,
+            actionAtIso = actionAtIso
+        )
         scope.launch {
             saving = true
             runCatching {
@@ -306,11 +349,14 @@ fun AttendanceEditDialog(
                     id = record?.id,
                     employeeId = employee.id,
                     attendanceDate = attDate,
-                    checkInTime = TimeAndGeo.combineDateAndTimeToISO(attDate, inTime),
-                    checkOutTime = TimeAndGeo.combineDateAndTimeToISO(attDate, outTime),
+                    checkInTime = checkInIso,
+                    checkOutTime = checkOutIso,
                     status = finalStatus.apiValue,
-                    remarks = remarks.trim().ifBlank { null },
-                    reason = trimmedReason
+                    remarks = finalRemarks,
+                    reason = trimmedReason,
+                    actionByName = adminName,
+                    actionLabel = actionLabel,
+                    actionAt = actionAtIso
                 )
                 onSaved()
                 onDismiss()
@@ -354,6 +400,23 @@ fun AttendanceEditDialog(
                     modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    val existingAttr = TimeAndGeo.extractAdminAttribution(record)
+                    if (!existingAttr.isNullOrBlank()) {
+                        Surface(
+                            color = Teal50,
+                            border = BorderStroke(1.dp, Teal200),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Last Audit: $existingAttr",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Teal800,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(
                             onClick = { showDatePicker = true },

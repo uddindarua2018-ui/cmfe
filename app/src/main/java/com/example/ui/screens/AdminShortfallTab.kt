@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Tune
@@ -47,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -57,10 +59,13 @@ import com.example.data.SupabaseClient
 import com.example.model.Employee
 import com.example.model.FeedbackMessage
 import com.example.model.MonthlyReportRow
+import com.example.model.ShortfallAdjustment
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.FeedbackBanner
 import com.example.ui.components.KpiMetricCard
 import com.example.ui.components.MonthYearPickerDialog
+import com.example.ui.theme.Emerald50
+import com.example.ui.theme.Emerald600
 import com.example.ui.theme.Emerald700
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.Red200
@@ -79,6 +84,7 @@ import com.example.ui.theme.Teal800
 import com.example.util.TimeAndGeo
 import com.example.viewmodel.formatDayCount
 import kotlinx.coroutines.launch
+import java.time.Instant
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -97,7 +103,10 @@ private data class ShortfallRow(
     val extraRemainingMonthLeave: Double,
     val leaveBalance: Double,
     val monthlySalary: Double,
-    val estimatedSalary: Double
+    val estimatedSalary: Double,
+    val adjustedPayable: Double?,
+    val isAdjusted: Boolean,
+    val adjustedByName: String? = null
 )
 
 @Composable
@@ -105,8 +114,11 @@ fun AdminShortfallTab(
     employees: List<Employee>,
     reportRows: List<MonthlyReportRow>,
     loading: Boolean,
+    shortfallAdjustments: Map<String, ShortfallAdjustment> = emptyMap(),
+    currentAdmin: Employee? = null,
     supabase: SupabaseClient,
     onLoadShortfall: (monthKey: String, onError: (String) -> Unit) -> Unit,
+    onAdjustmentSavedLocally: (ShortfallAdjustment) -> Unit = {},
     onSettled: suspend () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -134,9 +146,11 @@ fun AdminShortfallTab(
 
     val targetDays = (targetDaysText.toIntOrNull() ?: TimeAndGeo.getDaysInMonth(monthKey)).coerceAtLeast(1)
 
-    val rows = remember(reportRows, employees, targetDays) {
+    val rows = remember(reportRows, employees, targetDays, shortfallAdjustments) {
         reportRows.map { r ->
             val matched = employees.firstOrNull { it.id == r.employeeId || it.employeeCode == r.employeeCode }
+            val resolvedId = r.employeeId ?: matched?.id
+            val adj = resolvedId?.let { shortfallAdjustments[it] }
             val worked = ((r.presentDays + r.halfDays * 0.5) * 100.0).roundToInt() / 100.0
             val monthlyQuota = r.holidayDays
             val presentPlusLeave = ((worked + monthlyQuota) * 100.0).roundToInt() / 100.0
@@ -146,7 +160,7 @@ fun AdminShortfallTab(
             val extraRemaining = (max(extraOvertime, unusedQuota) * 100.0).roundToInt() / 100.0
 
             ShortfallRow(
-                employeeId = r.employeeId ?: matched?.id,
+                employeeId = resolvedId,
                 employeeCode = r.employeeCode,
                 fullName = r.fullName,
                 presentDays = r.presentDays,
@@ -158,9 +172,12 @@ fun AdminShortfallTab(
                 payableDays = r.payableDays,
                 shortfallDays = shortfall,
                 extraRemainingMonthLeave = extraRemaining,
-                leaveBalance = r.leaveBalance,
+                leaveBalance = adj?.newLeaveBalance ?: r.leaveBalance,
                 monthlySalary = r.monthlySalary,
-                estimatedSalary = r.estimatedSalary
+                estimatedSalary = adj?.originalPayable ?: r.estimatedSalary,
+                adjustedPayable = adj?.adjustedPayable ?: r.adjustedPayable,
+                isAdjusted = adj != null || r.isShortfallAdjusted,
+                adjustedByName = adj?.adjustedByName
             )
         }
     }
@@ -331,7 +348,7 @@ fun AdminShortfallTab(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Leave: ${formatDayCount(r.leaveTaken)}/${formatDayCount(r.monthlyLeaveQuota)}d · Payable: ${formatDayCount(r.payableDays)}d",
                                     fontFamily = MonoFontFamily,
@@ -344,32 +361,65 @@ fun AdminShortfallTab(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (r.leaveBalance < 0) Red700 else Teal800
                                 )
+                                if (r.adjustedPayable != null) {
+                                    Text(
+                                        text = "Orig: ${TimeAndGeo.formatInr(r.estimatedSalary)} -> Adjusted Payable: ${TimeAndGeo.formatInr(r.adjustedPayable)}",
+                                        fontFamily = MonoFontFamily,
+                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Emerald700
+                                    )
+                                }
+                                if (!r.adjustedByName.isNullOrBlank()) {
+                                    Text(
+                                        text = "Processed by ${r.adjustedByName}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Emerald700
+                                    )
+                                }
                             }
 
                             OutlinedButton(
                                 onClick = {
-                                    adjustTarget = r
-                                    adjDelta = if (r.shortfallDays > 0) (-r.shortfallDays).toString() else ""
-                                    adjSalary = if (r.monthlySalary > 0) r.monthlySalary.toString() else ""
-                                    adjReason = if (r.shortfallDays > 0) {
-                                        "Month-end shortfall settlement ($monthKey)"
-                                    } else {
-                                        "Month-end leave settlement ($monthKey)"
+                                    if (!r.isAdjusted) {
+                                        adjustTarget = r
+                                        adjDelta = when {
+                                            r.shortfallDays > 0 -> (-r.shortfallDays).toString()
+                                            r.extraRemainingMonthLeave > 0 -> r.extraRemainingMonthLeave.toString()
+                                            else -> ""
+                                        }
+                                        adjSalary = if (r.monthlySalary > 0) r.monthlySalary.toString() else ""
+                                        adjReason = if (r.shortfallDays > 0) {
+                                            "Month-end shortfall settlement ($monthKey)"
+                                        } else {
+                                            "Month-end leave settlement ($monthKey)"
+                                        }
+                                        feedback = null
                                     }
-                                    feedback = null
                                 },
-                                enabled = !r.employeeId.isNullOrBlank(),
+                                enabled = !r.employeeId.isNullOrBlank() && !r.isAdjusted,
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = Teal50,
-                                    contentColor = Teal800
+                                    containerColor = if (r.isAdjusted) Emerald50 else Teal50,
+                                    contentColor = if (r.isAdjusted) Emerald700 else Teal800,
+                                    disabledContainerColor = if (r.isAdjusted) Emerald50 else Slate100,
+                                    disabledContentColor = if (r.isAdjusted) Emerald700 else Slate500
                                 ),
-                                border = BorderStroke(1.dp, Teal200),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (r.isAdjusted) Emerald600.copy(alpha = 0.45f) else Teal200
+                                ),
                                 shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.height(38.dp)
+                                modifier = Modifier
+                                    .height(38.dp)
+                                    .testTag("shortfall_adjust_${r.employeeCode}")
                             ) {
-                                Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Icon(
+                                    imageVector = if (r.isAdjusted) Icons.Filled.CheckCircle else Icons.Filled.Tune,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp)
+                                )
                                 Spacer(Modifier.width(4.dp))
-                                Text("Adjust", fontSize = 12.sp)
+                                Text(if (r.isAdjusted) "Adjusted" else "Adjust", fontSize = 12.sp)
                             }
                         }
                     }
@@ -381,6 +431,18 @@ fun AdminShortfallTab(
     // Month-End Settlement Modal
     val target = adjustTarget
     if (target != null) {
+        val monthlySalVal = adjSalary.toDoubleOrNull()?.coerceAtLeast(0.0) ?: target.monthlySalary
+        val dailyRate = if (monthlySalVal > 0 && targetDays > 0) monthlySalVal / targetDays else 0.0
+        val originalPayable = if (target.estimatedSalary > 0) {
+            (target.estimatedSalary * 100.0).roundToInt() / 100.0
+        } else {
+            ((dailyRate * target.payableDays) * 100.0).roundToInt() / 100.0
+        }
+        val parsedDelta = adjDelta.toDoubleOrNull() ?: 0.0
+        val previewLeaveBalance = ((target.leaveBalance + parsedDelta) * 100.0).roundToInt() / 100.0
+        val previewAdjustedPayable = ((originalPayable + parsedDelta * dailyRate).coerceAtLeast(0.0) * 100.0)
+            .roundToInt() / 100.0
+
         Dialog(
             onDismissRequest = { adjustTarget = null },
             properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -492,6 +554,49 @@ fun AdminShortfallTab(
                             )
                         }
 
+                        Surface(
+                            color = Emerald50,
+                            border = BorderStroke(1.dp, Emerald600.copy(alpha = 0.3f)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text("Live Settlement Recalculation", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = Slate900)
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Leave Balance", style = MaterialTheme.typography.bodySmall, color = Slate700)
+                                    Text(
+                                        text = "${formatDayCount(target.leaveBalance)}d -> ${formatDayCount(previewLeaveBalance)}d",
+                                        fontFamily = MonoFontFamily,
+                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (previewLeaveBalance < 0) Red700 else Emerald700
+                                    )
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Original Payable", style = MaterialTheme.typography.bodySmall, color = Slate700)
+                                    Text(
+                                        text = TimeAndGeo.formatInr(originalPayable),
+                                        fontFamily = MonoFontFamily,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Slate900
+                                    )
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Adjusted Payable", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Emerald700)
+                                    Text(
+                                        text = TimeAndGeo.formatInr(previewAdjustedPayable),
+                                        fontFamily = MonoFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Emerald700
+                                    )
+                                }
+                            }
+                        }
+
                         OutlinedTextField(
                             value = adjReason,
                             onValueChange = { adjReason = it },
@@ -551,6 +656,22 @@ fun AdminShortfallTab(
                                         feedback = FeedbackMessage("Adjustment reason is required.", isError = true)
                                         return@Button
                                     }
+                                    val adminName = currentAdmin?.fullName?.trim()?.ifBlank { null }
+                                        ?: currentAdmin?.employeeCode
+                                        ?: "Admin"
+                                    val nowIso = Instant.now().toString()
+                                    val adjustmentRecord = ShortfallAdjustment(
+                                        monthKey = monthKey,
+                                        employeeId = empId,
+                                        leaveDelta = delta,
+                                        previousLeaveBalance = target.leaveBalance,
+                                        newLeaveBalance = previewLeaveBalance,
+                                        originalPayable = originalPayable,
+                                        adjustedPayable = previewAdjustedPayable,
+                                        reason = adjReason.trim(),
+                                        adjustedByName = adminName,
+                                        adjustedAt = nowIso
+                                    )
                                     scope.launch {
                                         adjBusy = true
                                         runCatching {
@@ -559,8 +680,10 @@ fun AdminShortfallTab(
                                                 deltaDays = delta,
                                                 reason = adjReason.trim()
                                             )
+                                            runCatching { supabase.saveShortfallAdjustment(adjustmentRecord) }
+                                            onAdjustmentSavedLocally(adjustmentRecord)
                                             feedback = FeedbackMessage(
-                                                "Applied ${if (delta > 0) "+$delta" else delta} day(s) adjustment to ${target.fullName}.",
+                                                "Settled ${target.fullName}: Leave ${formatDayCount(previewLeaveBalance)}d · Adjusted Payable ${TimeAndGeo.formatInr(previewAdjustedPayable)}.",
                                                 isError = false
                                             )
                                             adjustTarget = null
@@ -578,8 +701,9 @@ fun AdminShortfallTab(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp)
+                                    .testTag("apply_settlement_button")
                             ) {
-                                Text(if (adjBusy) "Applying..." else "Apply Leave", fontSize = 12.sp)
+                                Text(if (adjBusy) "Applying..." else "Apply Settlement", fontSize = 12.sp)
                             }
                         }
                     }
