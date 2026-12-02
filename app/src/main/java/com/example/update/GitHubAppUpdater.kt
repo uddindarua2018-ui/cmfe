@@ -1,4 +1,4 @@
-package com.contaimarine.cmfe.update // Apne MainActivity ke package ke hisaab se adjust karein
+package com.example.update // Apne MainActivity ke package ke hisaab se adjust karein
 
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
