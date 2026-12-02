@@ -547,11 +547,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         adjustment = empId?.let { adjMap[it] }
                     )
                 }
-                _uiState.update { state ->
-                    state.copy(
-                        salaryProfiles = if (profileMap.isNotEmpty()) profileMap else state.salaryProfiles,
-                        shortfallAdjustments = if (state.shortfallMonthKey == targetMonth && adjMap.isNotEmpty()) adjMap else state.shortfallAdjustments,
-                        payroll = state.payroll.copy(
+                _uiState.update { cur ->
+                    val mergedAdjustments = if (cur.shortfallMonthKey == targetMonth) {
+                        cur.shortfallAdjustments + adjMap
+                    } else {
+                        adjMap
+                    }
+                    cur.copy(
+                        salaryProfiles = if (profileMap.isNotEmpty()) profileMap else cur.salaryProfiles,
+                        shortfallAdjustments = if (cur.shortfallMonthKey == targetMonth && mergedAdjustments.isNotEmpty()) mergedAdjustments else cur.shortfallAdjustments,
+                        payroll = cur.payroll.copy(
                             rows = merged,
                             loading = false,
                             feedback = com.example.model.FeedbackMessage(

@@ -565,7 +565,7 @@ fun PunchClockScreen(
                         }
                     }
 
-                    if (!cameraActive && selfieBytes == null) {
+                    if (!cameraActive && selfieBytes == null && !alreadyCheckedOut) {
                         OutlinedButton(
                             onClick = { requestPermissionsAndStart() },
                             colors = ButtonDefaults.outlinedButtonColors(
@@ -581,7 +581,10 @@ fun PunchClockScreen(
                         ) {
                             Icon(Icons.Filled.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Start Camera & GPS", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                text = if (alreadyCheckedIn) "Start Camera & GPS (Check-Out)" else "Start Camera & GPS (Check-In)",
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
 
@@ -633,7 +636,11 @@ fun PunchClockScreen(
                             ) {
                                 Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = Emerald700, modifier = Modifier.size(18.dp))
                                 Text(
-                                    text = "Checked In at ${TimeAndGeo.formatTimeIST(todayRecord?.checkInTime)}. Capture selfie & tap Check Out when ending your shift.",
+                                    text = if (hasMedia) {
+                                        "Checked In at ${TimeAndGeo.formatTimeIST(todayRecord?.checkInTime)}. Selfie ready — tap Check Out below to finish your shift."
+                                    } else {
+                                        "Checked In at ${TimeAndGeo.formatTimeIST(todayRecord?.checkInTime)}. Capture your check-out selfie above to enable Check Out."
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Medium,
                                     color = Emerald700
@@ -656,7 +663,7 @@ fun PunchClockScreen(
                             ) {
                                 Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = Emerald700, modifier = Modifier.size(18.dp))
                                 Text(
-                                    text = "Shift Completed · In ${TimeAndGeo.formatTimeIST(todayRecord?.checkInTime)} · Out ${TimeAndGeo.formatTimeIST(todayRecord?.checkOutTime)}",
+                                    text = "Shift Completed · Checked In ${TimeAndGeo.formatTimeIST(todayRecord?.checkInTime)} · Checked Out ${TimeAndGeo.formatTimeIST(todayRecord?.checkOutTime)}",
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = Emerald700

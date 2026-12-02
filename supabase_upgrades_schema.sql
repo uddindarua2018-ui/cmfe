@@ -86,3 +86,41 @@ CREATE POLICY "work_locations_admin_delete" ON public.work_locations
               AND e.role IN ('admin', 'super_admin')
         )
     );
+
+-- Ensure admins can update attendance attribution columns via REST PATCH
+DROP POLICY IF EXISTS "attendance_admin_update" ON public.attendance;
+CREATE POLICY "attendance_admin_update" ON public.attendance
+    FOR UPDATE TO authenticated
+    USING (
+        EXISTS (
+            SELECT 1 FROM public.employees e
+            WHERE e.auth_user_id = auth.uid() AND e.is_active = true
+              AND e.role IN ('admin', 'super_admin')
+        )
+    )
+    WITH CHECK (
+        EXISTS (
+            SELECT 1 FROM public.employees e
+            WHERE e.auth_user_id = auth.uid() AND e.is_active = true
+              AND e.role IN ('admin', 'super_admin')
+        )
+    );
+
+-- Ensure admins can update salary_profiles statutory fields via REST PATCH
+DROP POLICY IF EXISTS "salary_profiles_admin_update" ON public.salary_profiles;
+CREATE POLICY "salary_profiles_admin_update" ON public.salary_profiles
+    FOR UPDATE TO authenticated
+    USING (
+        EXISTS (
+            SELECT 1 FROM public.employees e
+            WHERE e.auth_user_id = auth.uid() AND e.is_active = true
+              AND e.role IN ('admin', 'super_admin')
+        )
+    )
+    WITH CHECK (
+        EXISTS (
+            SELECT 1 FROM public.employees e
+            WHERE e.auth_user_id = auth.uid() AND e.is_active = true
+              AND e.role IN ('admin', 'super_admin')
+        )
+    );
