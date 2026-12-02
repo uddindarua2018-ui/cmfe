@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.model.FeedbackMessage
+import com.example.ui.components.AppUpdateSettingsCard
 import com.example.ui.components.FeedbackBanner
 import com.example.ui.components.KpiMetricCard
 import com.example.ui.components.MonthYearPickerDialog
@@ -54,6 +55,7 @@ import com.example.ui.theme.Slate500
 import com.example.ui.theme.Slate600
 import com.example.ui.theme.Slate900
 import com.example.ui.theme.Teal700
+import com.example.update.UpdateCheckerController
 import com.example.util.TimeAndGeo
 import com.example.viewmodel.MonthlySummaryUiState
 import com.example.viewmodel.formatDayCount
@@ -61,6 +63,7 @@ import com.example.viewmodel.formatDayCount
 @Composable
 fun MonthlySummaryScreen(
     summary: MonthlySummaryUiState,
+    updateController: UpdateCheckerController? = null,
     onLoadSummary: (String) -> Unit
 ) {
     var selectedMonth by remember(summary.monthKey) { mutableStateOf(summary.monthKey) }
@@ -249,6 +252,10 @@ fun MonthlySummaryScreen(
                 color = Slate600,
                 modifier = Modifier.padding(16.dp)
             )
+        }
+
+        if (updateController != null) {
+            AppUpdateSettingsCard(controller = updateController)
         }
     }
 

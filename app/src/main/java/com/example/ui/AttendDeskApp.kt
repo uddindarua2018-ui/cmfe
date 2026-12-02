@@ -36,12 +36,14 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -59,6 +61,9 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,6 +81,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.R
 import com.example.model.RealtimeStatus
+import com.example.ui.components.AppProfileAboutDialog
 import com.example.ui.screens.AdminControlsScreen
 import com.example.ui.screens.CommunityScreen
 import com.example.ui.screens.LiveMonitorScreen
@@ -97,6 +103,8 @@ import com.example.ui.theme.Teal50
 import com.example.ui.theme.Teal200
 import com.example.ui.theme.Teal700
 import com.example.ui.theme.Teal800
+import com.example.update.UpdateCheckerHost
+import com.example.update.rememberUpdateCheckerController
 import com.example.viewmodel.MainViewModel
 import com.example.viewmodel.NavTab
 
@@ -107,6 +115,10 @@ fun AttendDeskApp(
     viewModel: MainViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val updateController = rememberUpdateCheckerController()
+    var showProfileAboutDialog by remember { mutableStateOf(false) }
+
+    UpdateCheckerHost(controller = updateController)
 
     if (!uiState.authChecked) {
         Box(
@@ -165,7 +177,14 @@ fun AttendDeskApp(
                         title = {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        updateController.clearManualStatus()
+                                        showProfileAboutDialog = true
+                                    }
+                                    .padding(vertical = 2.dp, horizontal = 2.dp)
                             ) {
                                 Image(
                                     painter = painterResource(id = R.drawable.contai_marine_logo),
@@ -212,6 +231,19 @@ fun AttendDeskApp(
                             }
                         },
                         actions = {
+                            IconButton(
+                                onClick = {
+                                    updateController.clearManualStatus()
+                                    showProfileAboutDialog = true
+                                },
+                                modifier = Modifier.testTag("app_settings_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Settings,
+                                    contentDescription = "Profile, App Version & Updates",
+                                    tint = Slate600
+                                )
+                            }
                             TextButton(
                                 onClick = { viewModel.signOut() },
                                 modifier = Modifier
@@ -443,6 +475,7 @@ fun AttendDeskApp(
                         )
                         NavTab.MY_SUMMARY -> MonthlySummaryScreen(
                             summary = uiState.summary,
+                            updateController = updateController,
                             onLoadSummary = viewModel::loadMonthlySummary
                         )
                         NavTab.PAYROLL -> PayrollReportScreen(
@@ -473,6 +506,14 @@ fun AttendDeskApp(
                 }
             }
         }
+    }
+
+    if (showProfileAboutDialog) {
+        AppProfileAboutDialog(
+            employee = employee,
+            controller = updateController,
+            onDismiss = { showProfileAboutDialog = false }
+        )
     }
 }
 

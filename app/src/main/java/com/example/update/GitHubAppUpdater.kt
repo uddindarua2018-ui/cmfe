@@ -38,20 +38,30 @@ object GitHubAppUpdater {
             }
 
             try {
-                if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                    return@withContext null
+                val code = connection.responseCode
+                if (code != HttpURLConnection.HTTP_OK) {
+                    val message = when (code) {
+                        HttpURLConnection.HTTP_NOT_FOUND ->
+                            "No published GitHub release found (404). Make sure the repository is public and has a published release."
+                        HttpURLConnection.HTTP_FORBIDDEN, 429 ->
+                            "GitHub API rate limit reached (HTTP $code). Please try again in a few minutes."
+                        else ->
+                            "Unable to check for updates (GitHub returned HTTP $code)."
+                    }
+                    throw IllegalStateException(message)
                 }
 
                 val body = connection.inputStream.bufferedReader().use { it.readText() }
                 val json = JSONObject(body)
 
                 if (json.optBoolean("draft", false) || json.optBoolean("prerelease", false)) {
-                    return@withContext null
+                    throw IllegalStateException("No stable public release is currently published.")
                 }
 
                 val tagName = json.optString("tag_name", "").trim()
-                val notes = json.optString("body", "").ifBlank { "Naya update uplabdh hai." }
-                val assets = json.optJSONArray("assets") ?: return@withContext null
+                val notes = json.optString("body", "").ifBlank { "A new CMFE update is ready to install." }
+                val assets = json.optJSONArray("assets")
+                    ?: throw IllegalStateException("Latest release ($tagName) has no downloadable APK file.")
 
                 var apkUrl = ""
                 for (i in 0 until assets.length()) {
@@ -64,7 +74,9 @@ object GitHubAppUpdater {
                     }
                 }
 
-                if (tagName.isEmpty() || apkUrl.isEmpty()) return@withContext null
+                if (tagName.isEmpty() || apkUrl.isEmpty()) {
+                    throw IllegalStateException("Latest release (${tagName.ifBlank { "unknown" }}) does not include CMFE.apk.")
+                }
 
                 if (isNewerVersion(latestTag = tagName, currentVersion = currentVersionName)) {
                     ReleaseUpdateInfo(
