@@ -1,8 +1,10 @@
 package com.example.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,14 +25,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -63,11 +71,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.R
 import com.example.model.RealtimeStatus
 import com.example.ui.screens.AdminControlsScreen
+import com.example.ui.screens.CommunityScreen
 import com.example.ui.screens.LiveMonitorScreen
 import com.example.ui.screens.LoginScreen
 import com.example.ui.screens.MonthlySummaryScreen
@@ -84,6 +94,7 @@ import com.example.ui.theme.Slate500
 import com.example.ui.theme.Slate600
 import com.example.ui.theme.Slate900
 import com.example.ui.theme.Teal50
+import com.example.ui.theme.Teal200
 import com.example.ui.theme.Teal700
 import com.example.ui.theme.Teal800
 import com.example.viewmodel.MainViewModel
@@ -223,6 +234,46 @@ fun AttendDeskApp(
                         }
                     )
                     HorizontalDivider(color = Slate200)
+                    val unreadCommunity = uiState.communityUnreadCount
+                    if (unreadCommunity > 0 && uiState.activeTab != NavTab.COMMUNITY) {
+                        Surface(
+                            color = Teal50,
+                            border = BorderStroke(0.dp, Teal200),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { viewModel.selectTab(NavTab.COMMUNITY) }
+                                .testTag("community_unread_banner")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Campaign,
+                                    contentDescription = null,
+                                    tint = Teal700,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "$unreadCommunity unread update(s) in Announcements & Community",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Teal800,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Open",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Teal700
+                                )
+                            }
+                        }
+                        HorizontalDivider(color = Teal200)
+                    }
                 }
             }
         },
@@ -235,21 +286,42 @@ fun AttendDeskApp(
                             containerColor = Color.White,
                             tonalElevation = 0.dp
                         ) {
+                            val unreadCommunity = uiState.communityUnreadCount
                             visibleTabs.forEach { tab ->
                                 val selected = uiState.activeTab == tab
                                 NavigationBarItem(
                                     selected = selected,
                                     onClick = { viewModel.selectTab(tab) },
                                     icon = {
-                                        Icon(
-                                            imageVector = navIconFor(tab, selected),
-                                            contentDescription = tab.label
-                                        )
+                                        if (tab == NavTab.COMMUNITY && unreadCommunity > 0) {
+                                            BadgedBox(
+                                                badge = {
+                                                    Badge(containerColor = Red600, contentColor = Color.White) {
+                                                        Text(
+                                                            text = if (unreadCommunity > 99) "99+" else unreadCommunity.toString(),
+                                                            fontSize = 9.sp
+                                                        )
+                                                    }
+                                                }
+                                            ) {
+                                                Icon(
+                                                    imageVector = navIconFor(tab, selected),
+                                                    contentDescription = tab.label
+                                                )
+                                            }
+                                        } else {
+                                            Icon(
+                                                imageVector = navIconFor(tab, selected),
+                                                contentDescription = tab.label
+                                            )
+                                        }
                                     },
                                     label = {
                                         Text(
                                             text = tab.label,
+                                            fontSize = 10.sp,
                                             maxLines = 1,
+                                            softWrap = false,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     },
@@ -281,16 +353,35 @@ fun AttendDeskApp(
                     modifier = Modifier.fillMaxHeight()
                 ) {
                     Spacer(Modifier.height(8.dp))
+                    val unreadCommunity = uiState.communityUnreadCount
                     visibleTabs.forEach { tab ->
                         val selected = uiState.activeTab == tab
                         NavigationRailItem(
                             selected = selected,
                             onClick = { viewModel.selectTab(tab) },
                             icon = {
-                                Icon(
-                                    imageVector = navIconFor(tab, selected),
-                                    contentDescription = tab.label
-                                )
+                                if (tab == NavTab.COMMUNITY && unreadCommunity > 0) {
+                                    BadgedBox(
+                                        badge = {
+                                            Badge(containerColor = Red600, contentColor = Color.White) {
+                                                Text(
+                                                    text = if (unreadCommunity > 99) "99+" else unreadCommunity.toString(),
+                                                    fontSize = 9.sp
+                                                )
+                                            }
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = navIconFor(tab, selected),
+                                            contentDescription = tab.label
+                                        )
+                                    }
+                                } else {
+                                    Icon(
+                                        imageVector = navIconFor(tab, selected),
+                                        contentDescription = tab.label
+                                    )
+                                }
                             },
                             label = { Text(tab.label, maxLines = 1) },
                             colors = NavigationRailItemDefaults.colors(
@@ -341,6 +432,14 @@ fun AttendDeskApp(
                             onCheckIn = { coords, bytes -> viewModel.performCheckIn(coords, bytes) },
                             onCheckOut = { rec, coords, bytes -> viewModel.performCheckOut(rec, coords, bytes) }
                         )
+                        NavTab.COMMUNITY -> CommunityScreen(
+                            employee = employee,
+                            allEmployees = uiState.allEmployees,
+                            communityState = uiState.community,
+                            repo = viewModel.communityRepo,
+                            controller = viewModel.community,
+                            onRefreshAll = { viewModel.refreshAll() }
+                        )
                         NavTab.MY_SUMMARY -> MonthlySummaryScreen(
                             summary = uiState.summary,
                             onLoadSummary = viewModel::loadMonthlySummary
@@ -371,6 +470,7 @@ fun AttendDeskApp(
 private fun navIconFor(tab: NavTab, selected: Boolean): ImageVector = when (tab) {
     NavTab.LIVE_MONITOR -> if (selected) Icons.Filled.MonitorHeart else Icons.Outlined.MonitorHeart
     NavTab.PUNCH_CLOCK -> if (selected) Icons.Filled.Schedule else Icons.Outlined.Schedule
+    NavTab.COMMUNITY -> if (selected) Icons.Filled.Forum else Icons.Outlined.Forum
     NavTab.MY_SUMMARY -> if (selected) Icons.Filled.BarChart else Icons.Outlined.BarChart
     NavTab.PAYROLL -> if (selected) Icons.Filled.Description else Icons.Outlined.Description
     NavTab.ADMIN_CONTROLS -> if (selected) Icons.Filled.AdminPanelSettings else Icons.Outlined.AdminPanelSettings

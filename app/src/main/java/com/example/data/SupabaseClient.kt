@@ -100,7 +100,7 @@ class SupabaseClient(private val prefs: AppPreferences) {
         encodeDefaults = true
     }
 
-    private val httpClient = HttpClient(OkHttp) {
+    internal val httpClient = HttpClient(OkHttp) {
         engine {
             config {
                 pingInterval(25, TimeUnit.SECONDS)
@@ -148,7 +148,7 @@ class SupabaseClient(private val prefs: AppPreferences) {
         prefs.clearAuthSession()
     }
 
-    private fun HttpRequestBuilder.applySupabaseHeaders(
+    internal fun HttpRequestBuilder.applySupabaseHeaders(
         config: SupabaseConfigState,
         accessToken: String?
     ) {
@@ -156,7 +156,7 @@ class SupabaseClient(private val prefs: AppPreferences) {
         header(HttpHeaders.Authorization, "Bearer ${accessToken ?: config.key}")
     }
 
-    private suspend fun parseError(response: HttpResponse): String {
+    internal suspend fun parseError(response: HttpResponse): String {
         val text = runCatching { response.bodyAsText() }.getOrDefault("")
         if (text.isBlank()) return "HTTP ${response.status.value} ${response.status.description}"
         val parsed = runCatching { json.decodeFromString<SupabaseErrorBody>(text) }.getOrNull()
@@ -175,7 +175,7 @@ class SupabaseClient(private val prefs: AppPreferences) {
         return text
     }
 
-    private suspend fun executeWithAuthRetry(block: suspend (SupabaseConfigState, String?) -> HttpResponse): HttpResponse {
+    internal suspend fun executeWithAuthRetry(block: suspend (SupabaseConfigState, String?) -> HttpResponse): HttpResponse {
         val config = getConfig()
         val session = getSession()
         val response = block(config, session?.accessToken)
@@ -720,7 +720,8 @@ class SupabaseClient(private val prefs: AppPreferences) {
         employeeId: String,
         onStatusChanged: (RealtimeStatus) -> Unit,
         onAttendanceChange: (RealtimePostgresChange) -> Unit,
-        onEmployeesChange: () -> Unit
+        onEmployeesChange: () -> Unit,
+        onCommunityTableChange: (String) -> Unit = {}
     ): Job {
         val refCounter = AtomicInteger(1)
         return scope.launch {
@@ -775,6 +776,36 @@ class SupabaseClient(private val prefs: AppPreferences) {
                                                             put("event", "*")
                                                             put("schema", "public")
                                                             put("table", "employees")
+                                                        },
+                                                        buildJsonObject {
+                                                            put("event", "*")
+                                                            put("schema", "public")
+                                                            put("table", "announcements")
+                                                        },
+                                                        buildJsonObject {
+                                                            put("event", "*")
+                                                            put("schema", "public")
+                                                            put("table", "announcement_reads")
+                                                        },
+                                                        buildJsonObject {
+                                                            put("event", "*")
+                                                            put("schema", "public")
+                                                            put("table", "community_messages")
+                                                        },
+                                                        buildJsonObject {
+                                                            put("event", "*")
+                                                            put("schema", "public")
+                                                            put("table", "personal_messages")
+                                                        },
+                                                        buildJsonObject {
+                                                            put("event", "*")
+                                                            put("schema", "public")
+                                                            put("table", "blocked_users")
+                                                        },
+                                                        buildJsonObject {
+                                                            put("event", "*")
+                                                            put("schema", "public")
+                                                            put("table", "chat_settings")
                                                         }
                                                     )
                                                 )
@@ -843,6 +874,16 @@ class SupabaseClient(private val prefs: AppPreferences) {
                                                     oldEmployeeId = oldEmpId
                                                 )
                                             )
+                                        } else if (table in setOf(
+                                                "announcements",
+                                                "announcement_reads",
+                                                "community_messages",
+                                                "personal_messages",
+                                                "blocked_users",
+                                                "chat_settings"
+                                            )
+                                        ) {
+                                            onCommunityTableChange(table)
                                         }
                                     }
                                 }

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AppPreferences
+import com.example.data.CommunityRepository
 import com.example.data.RealtimePostgresChange
 import com.example.data.SupabaseClient
 import com.example.model.AttendanceRecord
@@ -29,9 +30,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefs = AppPreferences(application)
     val supabase = SupabaseClient(prefs)
+    val communityRepo = CommunityRepository(supabase)
 
     private val _uiState = MutableStateFlow(AppUiState())
     val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
+
+    val community = CommunityController(prefs, communityRepo, viewModelScope, _uiState)
 
     private var realtimeJob: Job? = null
 
@@ -48,6 +52,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val emp = _uiState.value.currentEmployee ?: return
         if (tab.adminOnly && !emp.isAdmin) return
         _uiState.update { it.copy(activeTab = tab) }
+        if (tab == NavTab.COMMUNITY) {
+            community.markCommunityFeedSeen(emp)
+        }
     }
 
     fun updateMonitorDate(date: String) {
@@ -109,6 +116,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         loadSelfData(emp)
+        viewModelScope.launch { community.loadCommunityData(emp) }
         if (adminUser) {
             loadAdminMonitorData(_uiState.value.monitorDate)
             loadCalendarAndLocations()
@@ -166,7 +174,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     activityEvents = emptyList(),
                     recentHistory = emptyList(),
                     leaveBalance = 0.0,
-                    realtimeStatus = RealtimeStatus.OFFLINE
+                    realtimeStatus = RealtimeStatus.OFFLINE,
+                    community = CommunityUiState()
                 )
             }
         }
@@ -175,6 +184,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun refreshAll() {
         val emp = _uiState.value.currentEmployee ?: return
         loadSelfData(emp)
+        community.loadCommunityData(emp)
         if (emp.isAdmin) {
             loadAdminMonitorData(_uiState.value.monitorDate)
             loadCalendarAndLocations()
@@ -472,6 +482,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val active = _uiState.value.currentEmployee
                 if (active != null && active.isAdmin) {
                     viewModelScope.launch { loadAdminMonitorData(_uiState.value.monitorDate) }
+                }
+            },
+            onCommunityTableChange = { _ ->
+                val active = _uiState.value.currentEmployee
+                if (active != null) {
+                    viewModelScope.launch { community.loadCommunityData(active) }
                 }
             }
         )

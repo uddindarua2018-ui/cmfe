@@ -18,23 +18,27 @@ android {
     }
 
     signingConfigs {
+        val useCiSigning = System.getenv("GITHUB_ACTIONS") == "true"
+        val ksPassword = if (useCiSigning) "CmfePass123" else "android"
+        val ksAlias = if (useCiSigning) "cmfe-key" else "androiddebugkey"
+
         create("debugConfig") {
             storeFile = file("${rootDir}/debug.keystore")
-            storePassword = "CmfePass123"
-            keyAlias = "cmfe-key"
-            keyPassword = "CmfePass123"
+            storePassword = ksPassword
+            keyAlias = ksAlias
+            keyPassword = ksPassword
         }
         getByName("debug") {
             storeFile = file("${rootDir}/debug.keystore")
-            storePassword = "CmfePass123"
-            keyAlias = "cmfe-key"
-            keyPassword = "CmfePass123"
+            storePassword = ksPassword
+            keyAlias = ksAlias
+            keyPassword = ksPassword
         }
         create("release") {
             storeFile = file("${rootDir}/debug.keystore")
-            storePassword = "CmfePass123"
-            keyAlias = "cmfe-key"
-            keyPassword = "CmfePass123"
+            storePassword = ksPassword
+            keyAlias = ksAlias
+            keyPassword = ksPassword
         }
     }
 

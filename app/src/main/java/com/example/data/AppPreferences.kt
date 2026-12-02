@@ -100,4 +100,16 @@ class AppPreferences(private val context: Context) {
             prefs.remove(KEY_USER_EMAIL)
         }
     }
+
+    suspend fun getLastCommunitySeenAt(employeeId: String): String? {
+        val key = stringPreferencesKey("community_last_seen_$employeeId")
+        return context.dataStore.data.map { it[key] }.first()
+    }
+
+    suspend fun setLastCommunitySeenAt(employeeId: String, isoTimestamp: String) {
+        val key = stringPreferencesKey("community_last_seen_$employeeId")
+        context.dataStore.edit { prefs ->
+            prefs[key] = isoTimestamp
+        }
+    }
 }

@@ -101,6 +101,24 @@ object TimeAndGeo {
         return String.format(Locale.US, "%02dh %02dm", hrs, mins)
     }
 
+    fun formatDateTimeIST(isoStr: String?): String {
+        val ms = parseEpochMillis(isoStr) ?: return "-"
+        val zdt = Instant.ofEpochMilli(ms).atZone(IST_ZONE)
+        val datePart = zdt.toLocalDate().format(DATE_READABLE_FMT)
+        val timePart = zdt.format(TIME_SHORT_FMT).lowercase(Locale.US)
+        return "$datePart, $timePart"
+    }
+
+    fun formatRemainingExpiry(expiresAtIso: String?, nowMs: Long = System.currentTimeMillis()): String {
+        val expMs = parseEpochMillis(expiresAtIso) ?: return ""
+        val diffMs = expMs - nowMs
+        if (diffMs <= 0L) return "Expired"
+        val totalMins = (diffMs / 60000L).toInt()
+        val hrs = totalMins / 60
+        val mins = totalMins % 60
+        return if (hrs > 0) "${hrs}h ${mins}m left" else "${mins}m left"
+    }
+
     fun calcDistanceMeters(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {
         val r = 6371000.0
         val dLat = Math.toRadians(lat2 - lat1)
