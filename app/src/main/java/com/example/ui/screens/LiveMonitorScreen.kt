@@ -65,6 +65,7 @@ import com.example.model.AttendanceRecord
 import com.example.model.Employee
 import com.example.model.RealtimeActivityEvent
 import com.example.model.RealtimeStatus
+import com.example.ui.components.AdminAttributionBadge
 import com.example.ui.components.AttendDeskDatePickerDialog
 import com.example.ui.components.AttendanceEditDialog
 import com.example.ui.components.EmptyStateCard
@@ -490,23 +491,7 @@ fun LiveMonitorScreen(
                                         color = Slate500
                                     )
                                 }
-                                val adminAttr = TimeAndGeo.extractAdminAttribution(rec)
-                                if (!adminAttr.isNullOrBlank()) {
-                                    Surface(
-                                        color = Teal50,
-                                        border = BorderStroke(1.dp, Teal200),
-                                        shape = RoundedCornerShape(6.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            text = adminAttr,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Medium,
-                                            color = Teal800,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                                        )
-                                    }
-                                }
+                                AdminAttributionBadge(record = rec)
                             }
 
                             Row(
@@ -582,6 +567,23 @@ fun LiveMonitorScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Slate600
                             )
+                            if (!ev.adminAttribution.isNullOrBlank()) {
+                                Spacer(Modifier.height(6.dp))
+                                Surface(
+                                    color = if (ev.status == "rejected") com.example.ui.theme.Red50 else Teal50,
+                                    border = BorderStroke(1.dp, if (ev.status == "rejected") com.example.ui.theme.Red200 else Teal200),
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = ev.adminAttribution,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (ev.status == "rejected") Red700 else Teal800,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }

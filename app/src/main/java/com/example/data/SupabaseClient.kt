@@ -614,7 +614,11 @@ class SupabaseClient(private val prefs: AppPreferences) {
         status: String,
         remarks: String?,
         reason: String,
+        actionById: String? = null,
         actionByName: String? = null,
+        actionByCode: String? = null,
+        actionByRole: String? = null,
+        actionType: String? = null,
         actionLabel: String? = null,
         actionAt: String? = null
     ) {
@@ -631,10 +635,14 @@ class SupabaseClient(private val prefs: AppPreferences) {
                 put("p_reason", reason)
             }
         )
-        if (!actionLabel.isNullOrBlank() || !actionByName.isNullOrBlank()) {
+        if (!actionLabel.isNullOrBlank() || !actionByName.isNullOrBlank() || !actionById.isNullOrBlank()) {
             runCatching {
                 val payload = buildJsonObject {
+                    if (!actionById.isNullOrBlank()) put("action_by_id", actionById)
                     if (!actionByName.isNullOrBlank()) put("action_by_name", actionByName)
+                    if (!actionByCode.isNullOrBlank()) put("action_by_code", actionByCode)
+                    if (!actionByRole.isNullOrBlank()) put("action_by_role", actionByRole)
+                    if (!actionType.isNullOrBlank()) put("action_type", actionType)
                     if (!actionLabel.isNullOrBlank()) put("action_label", actionLabel)
                     if (!actionAt.isNullOrBlank()) put("action_at", actionAt)
                 }

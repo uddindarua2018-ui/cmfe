@@ -56,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,7 +68,9 @@ import com.example.model.AttendanceRecord
 import com.example.model.AttendanceStatus
 import com.example.model.Employee
 import com.example.model.FeedbackMessage
+import com.example.ui.theme.Emerald50
 import com.example.ui.theme.Emerald600
+import com.example.ui.theme.Emerald700
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.Red200
 import com.example.ui.theme.Red50
@@ -187,22 +190,7 @@ fun SelfiePreviewDialog(
                         )
                     }
 
-                    val adminAttr = TimeAndGeo.extractAdminAttribution(record)
-                    if (!adminAttr.isNullOrBlank()) {
-                        Surface(
-                            color = Teal50,
-                            border = BorderStroke(1.dp, Teal200),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = adminAttr,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Teal800,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                            )
-                        }
-                    }
+                    AdminAttributionBadge(record = record)
 
                     if (record.lat != null && record.lng != null) {
                         HorizontalDivider(color = Slate100)
@@ -316,7 +304,10 @@ fun AttendanceEditDialog(
     var showInPicker by remember { mutableStateOf(false) }
     var showOutPicker by remember { mutableStateOf(false) }
 
-    fun submitCorrection(overrideStatus: AttendanceStatus? = null) {
+    fun submitCorrection(
+        overrideStatus: AttendanceStatus? = null,
+        explicitActionType: String? = null
+    ) {
         errorMsg = null
         val trimmedReason = reason.trim()
         if (trimmedReason.isBlank()) {
@@ -326,21 +317,20 @@ fun AttendanceEditDialog(
         val finalStatus = overrideStatus ?: status
         val checkInIso = TimeAndGeo.combineDateAndTimeToISO(attDate, inTime)
         val checkOutIso = TimeAndGeo.combineDateAndTimeToISO(attDate, outTime)
-        val adminName = currentAdmin?.fullName?.trim()?.ifBlank { null }
-            ?: currentAdmin?.employeeCode
-            ?: "Admin"
-        val actionLabel = TimeAndGeo.buildAdminActionLabel(
-            adminName = adminName,
+        val attribution = TimeAndGeo.resolveAdminAction(
+            admin = currentAdmin,
             previousRecord = record,
             newStatus = finalStatus.apiValue,
             newCheckInIso = checkInIso,
-            newCheckOutIso = checkOutIso
+            newCheckOutIso = checkOutIso,
+            explicitActionType = explicitActionType
         )
-        val actionAtIso = Instant.now().toString()
         val finalRemarks = TimeAndGeo.mergeRemarksWithAdminAttribution(
             remarks = remarks.trim().ifBlank { null },
-            actionLabel = actionLabel,
-            actionAtIso = actionAtIso
+            actionLabel = attribution.actionLabel,
+            actionAtIso = attribution.actionAtIso,
+            adminCode = attribution.actionByCode,
+            adminRole = attribution.actionByRole
         )
         scope.launch {
             saving = true
@@ -354,9 +344,13 @@ fun AttendanceEditDialog(
                     status = finalStatus.apiValue,
                     remarks = finalRemarks,
                     reason = trimmedReason,
-                    actionByName = adminName,
-                    actionLabel = actionLabel,
-                    actionAt = actionAtIso
+                    actionById = attribution.actionById,
+                    actionByName = attribution.actionByName,
+                    actionByCode = attribution.actionByCode,
+                    actionByRole = attribution.actionByRole,
+                    actionType = attribution.actionType,
+                    actionLabel = attribution.actionLabel,
+                    actionAt = attribution.actionAtIso
                 )
                 onSaved()
                 onDismiss()
@@ -400,22 +394,10 @@ fun AttendanceEditDialog(
                     modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    val existingAttr = TimeAndGeo.extractAdminAttribution(record)
-                    if (!existingAttr.isNullOrBlank()) {
-                        Surface(
-                            color = Teal50,
-                            border = BorderStroke(1.dp, Teal200),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = "Last Audit: $existingAttr",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Teal800,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                            )
-                        }
-                    }
+                    AdminAttributionBadge(
+                        record = record,
+                        prefixLabel = "Last Audit: "
+                    )
 
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(
@@ -505,10 +487,36 @@ fun AttendanceEditDialog(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         OutlinedButton(
-                            onClick = { submitCorrection(AttendanceStatus.REJECTED) },
+                            onClick = {
+                                submitCorrection(
+                                    overrideStatus = AttendanceStatus.PRESENT,
+                                    explicitActionType = "approved"
+                                )
+                            },
+                            enabled = !saving,
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Emerald50,
+                                contentColor = Emerald700
+                            ),
+                            border = BorderStroke(1.dp, Emerald600.copy(alpha = 0.4f)),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("edit_dialog_approve_button")
+                        ) {
+                            Text("Approve", fontSize = 13.sp)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                submitCorrection(
+                                    overrideStatus = AttendanceStatus.REJECTED,
+                                    explicitActionType = "rejected"
+                                )
+                            },
                             enabled = !saving,
                             colors = ButtonDefaults.outlinedButtonColors(
                                 containerColor = Red50,
@@ -519,20 +527,22 @@ fun AttendanceEditDialog(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
+                                .testTag("edit_dialog_reject_button")
                         ) {
-                            Text("Reject Entry")
+                            Text("Reject", fontSize = 13.sp)
                         }
-                        Button(
-                            onClick = { submitCorrection() },
-                            enabled = !saving,
-                            colors = ButtonDefaults.buttonColors(containerColor = Teal700),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                        ) {
-                            Text(if (saving) "Saving..." else "Save Changes")
-                        }
+                    }
+                    Button(
+                        onClick = { submitCorrection() },
+                        enabled = !saving,
+                        colors = ButtonDefaults.buttonColors(containerColor = Teal700),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("edit_dialog_save_button")
+                    ) {
+                        Text(if (saving) "Saving..." else "Save Changes")
                     }
                 }
             }

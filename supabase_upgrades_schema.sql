@@ -6,9 +6,16 @@
 
 -- 1. Admin Action Attribution columns on attendance
 ALTER TABLE public.attendance
+    ADD COLUMN IF NOT EXISTS action_by_id uuid REFERENCES public.employees(id) ON DELETE SET NULL,
     ADD COLUMN IF NOT EXISTS action_by_name text,
+    ADD COLUMN IF NOT EXISTS action_by_code text,
+    ADD COLUMN IF NOT EXISTS action_by_role text,
+    ADD COLUMN IF NOT EXISTS action_type text,
     ADD COLUMN IF NOT EXISTS action_label text,
     ADD COLUMN IF NOT EXISTS action_at timestamptz;
+
+CREATE INDEX IF NOT EXISTS idx_attendance_action_by_date
+    ON public.attendance (action_by_id, attendance_date DESC);
 
 -- 2. Payroll Statutory & Allowance columns on salary_profiles
 ALTER TABLE public.salary_profiles

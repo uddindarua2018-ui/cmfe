@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,8 @@ import com.example.ui.components.AttendDeskDatePickerDialog
 import com.example.ui.components.AttendDeskTimePickerDialog
 import com.example.ui.components.FeedbackBanner
 import com.example.ui.components.MonthYearPickerDialog
+import com.example.ui.theme.Emerald50
+import com.example.ui.theme.Emerald600
 import com.example.ui.theme.Emerald700
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.Red200
@@ -93,7 +96,10 @@ fun AdminCorrectionTab(
     var showInPicker by remember { mutableStateOf(false) }
     var showOutPicker by remember { mutableStateOf(false) }
 
-    fun submit(overrideStatus: AttendanceStatus? = null) {
+    fun submit(
+        overrideStatus: AttendanceStatus? = null,
+        explicitActionType: String? = null
+    ) {
         if (busy) return
         msg = null
         if (empId.isBlank()) {
@@ -107,21 +113,20 @@ fun AdminCorrectionTab(
         val finalStatus = overrideStatus ?: status
         val checkInIso = TimeAndGeo.combineDateAndTimeToISO(date, inTime)
         val checkOutIso = TimeAndGeo.combineDateAndTimeToISO(date, outTime)
-        val adminName = currentAdmin?.fullName?.trim()?.ifBlank { null }
-            ?: currentAdmin?.employeeCode
-            ?: "Admin"
-        val actionLabel = TimeAndGeo.buildAdminActionLabel(
-            adminName = adminName,
+        val attribution = TimeAndGeo.resolveAdminAction(
+            admin = currentAdmin,
             previousRecord = null,
             newStatus = finalStatus.apiValue,
             newCheckInIso = checkInIso,
-            newCheckOutIso = checkOutIso
+            newCheckOutIso = checkOutIso,
+            explicitActionType = explicitActionType
         )
-        val actionAtIso = Instant.now().toString()
         val finalRemarks = TimeAndGeo.mergeRemarksWithAdminAttribution(
             remarks = remarks.trim().ifBlank { null },
-            actionLabel = actionLabel,
-            actionAtIso = actionAtIso
+            actionLabel = attribution.actionLabel,
+            actionAtIso = attribution.actionAtIso,
+            adminCode = attribution.actionByCode,
+            adminRole = attribution.actionByRole
         )
         scope.launch {
             busy = true
@@ -135,11 +140,15 @@ fun AdminCorrectionTab(
                     status = finalStatus.apiValue,
                     remarks = finalRemarks,
                     reason = reason.trim(),
-                    actionByName = adminName,
-                    actionLabel = actionLabel,
-                    actionAt = actionAtIso
+                    actionById = attribution.actionById,
+                    actionByName = attribution.actionByName,
+                    actionByCode = attribution.actionByCode,
+                    actionByRole = attribution.actionByRole,
+                    actionType = attribution.actionType,
+                    actionLabel = attribution.actionLabel,
+                    actionAt = attribution.actionAtIso
                 )
-                msg = FeedbackMessage("Attendance (${finalStatus.apiValue}) saved ($actionLabel).", false)
+                msg = FeedbackMessage("Attendance (${finalStatus.apiValue}) saved (${attribution.actionLabel}).", false)
                 inTime = ""
                 outTime = ""
                 remarks = ""
@@ -165,7 +174,7 @@ fun AdminCorrectionTab(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Manual Attendance Add / Edit / Reject", style = MaterialTheme.typography.titleMedium, color = Slate900)
+                Text("Manual Attendance Add / Approve / Reject", style = MaterialTheme.typography.titleMedium, color = Slate900)
 
                 ExposedDropdownMenuBox(expanded = empExpanded, onExpandedChange = { empExpanded = !empExpanded }) {
                     val selected = employees.firstOrNull { it.id == empId }
@@ -272,30 +281,45 @@ fun AdminCorrectionTab(
 
                 FeedbackBanner(msg)
 
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
-                        onClick = { submit() },
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { submit(AttendanceStatus.PRESENT, explicitActionType = "approved") },
                         enabled = !busy,
-                        colors = ButtonDefaults.buttonColors(containerColor = Teal700),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = Emerald50, contentColor = Emerald700),
+                        border = BorderStroke(1.dp, Emerald600.copy(alpha = 0.4f)),
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
+                            .testTag("correction_approve_button")
                     ) {
-                        Text("Save Attendance")
+                        Text("Approve", fontSize = 13.sp)
                     }
                     OutlinedButton(
-                        onClick = { submit(AttendanceStatus.REJECTED) },
+                        onClick = { submit(AttendanceStatus.REJECTED, explicitActionType = "rejected") },
                         enabled = !busy,
                         colors = ButtonDefaults.outlinedButtonColors(containerColor = Red50, contentColor = Red700),
                         border = BorderStroke(1.dp, Red200),
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier
-                            .weight(0.7f)
+                            .weight(1f)
                             .height(48.dp)
+                            .testTag("correction_reject_button")
                     ) {
-                        Text("Reject")
+                        Text("Reject", fontSize = 13.sp)
                     }
+                }
+                Button(
+                    onClick = { submit() },
+                    enabled = !busy,
+                    colors = ButtonDefaults.buttonColors(containerColor = Teal700),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("correction_save_button")
+                ) {
+                    Text("Save Attendance")
                 }
             }
         }

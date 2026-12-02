@@ -71,6 +71,7 @@ import com.example.model.FeedbackMessage
 import com.example.model.GeofenceResult
 import com.example.model.GpsCoords
 import com.example.model.WorkLocation
+import com.example.ui.components.AdminAttributionBadge
 import com.example.ui.components.AttendDeskDatePickerDialog
 import com.example.ui.components.CameraSelfieViewport
 import com.example.ui.components.FeedbackBanner
@@ -443,23 +444,9 @@ fun PunchClockScreen(
                         valueColor = Teal800
                     )
 
-                    val todayAdminAttr = TimeAndGeo.extractAdminAttribution(todayRecord)
-                    if (!todayAdminAttr.isNullOrBlank()) {
+                    if (TimeAndGeo.extractAdminAttributionInfo(todayRecord) != null) {
                         Spacer(Modifier.height(10.dp))
-                        Surface(
-                            color = Teal50,
-                            border = BorderStroke(1.dp, Teal200),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = todayAdminAttr,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Medium,
-                                color = Teal800,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
+                        AdminAttributionBadge(record = todayRecord)
                     }
 
                     if (activeLocations.isNotEmpty()) {
@@ -1010,15 +997,10 @@ fun PunchClockScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Slate500
                             )
-                            val recAdminAttr = TimeAndGeo.extractAdminAttribution(record)
-                            if (!recAdminAttr.isNullOrBlank()) {
-                                Text(
-                                    text = recAdminAttr,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Medium,
-                                    color = Teal800
-                                )
-                            }
+                            AdminAttributionBadge(
+                                record = record,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
                         }
                         StatusBadge(record.status)
                     }

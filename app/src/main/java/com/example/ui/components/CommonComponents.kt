@@ -21,6 +21,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -55,6 +58,7 @@ import com.example.model.FeedbackMessage
 import com.example.ui.theme.Amber50
 import com.example.ui.theme.Amber700
 import com.example.ui.theme.Emerald50
+import com.example.ui.theme.Emerald600
 import com.example.ui.theme.Emerald700
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.Red200
@@ -95,6 +99,73 @@ fun StatusBadge(status: String?, modifier: Modifier = Modifier) {
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
+    }
+}
+
+@Composable
+fun AdminAttributionBadge(
+    record: com.example.model.AttendanceRecord?,
+    modifier: Modifier = Modifier,
+    prefixLabel: String? = null
+) {
+    val info = TimeAndGeo.extractAdminAttributionInfo(record) ?: return
+    val bg = when {
+        info.isRejection -> Red50
+        info.isApproval -> Emerald50
+        else -> Teal50
+    }
+    val border = when {
+        info.isRejection -> Red200
+        info.isApproval -> Emerald600.copy(alpha = 0.35f)
+        else -> Teal200
+    }
+    val fg = when {
+        info.isRejection -> Red700
+        info.isApproval -> Emerald700
+        else -> Teal800
+    }
+    val icon = when {
+        info.isRejection -> Icons.Filled.Cancel
+        info.isApproval -> Icons.Filled.CheckCircle
+        else -> Icons.Filled.AdminPanelSettings
+    }
+    val headlineText = if (!prefixLabel.isNullOrBlank()) "$prefixLabel${info.headline}" else info.headline
+
+    Surface(
+        color = bg,
+        border = BorderStroke(1.dp, border),
+        shape = RoundedCornerShape(8.dp),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(14.dp)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = headlineText,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = fg
+                )
+                if (!info.metaDetail.isNullOrBlank()) {
+                    Text(
+                        text = info.metaDetail,
+                        fontFamily = MonoFontFamily,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 10.sp,
+                        color = fg.copy(alpha = 0.85f)
+                    )
+                }
+            }
+        }
     }
 }
 

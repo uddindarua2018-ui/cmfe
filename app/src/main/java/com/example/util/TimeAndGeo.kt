@@ -230,23 +230,110 @@ object TimeAndGeo {
 
     private val ADMIN_TAG_REGEX = Regex("""\[AdminAction:\s*([^\]]+)]""")
 
+    data class AdminActionPayload(
+        val actionById: String?,
+        val actionByName: String,
+        val actionByCode: String?,
+        val actionByRole: String,
+        val actionType: String,
+        val actionLabel: String,
+        val actionAtIso: String
+    )
+
+    data class AdminAttributionInfo(
+        val headline: String,
+        val metaDetail: String?,
+        val isRejection: Boolean,
+        val isApproval: Boolean
+    ) {
+        val fullText: String
+            get() = if (metaDetail.isNullOrBlank()) headline else "$headline · $metaDetail"
+    }
+
+    fun resolveAdminDisplayName(admin: com.example.model.Employee?): String {
+        return admin?.fullName?.trim()?.ifBlank { null }
+            ?: admin?.employeeCode?.trim()?.ifBlank { null }
+            ?: "Admin"
+    }
+
+    fun formatAdminRolePrefix(role: String?): String = when (role?.trim()?.lowercase(Locale.US)) {
+        "super_admin" -> "super admin"
+        else -> "admin"
+    }
+
+    fun resolveAdminAction(
+        admin: com.example.model.Employee?,
+        previousRecord: com.example.model.AttendanceRecord?,
+        newStatus: String,
+        newCheckInIso: String?,
+        newCheckOutIso: String?,
+        explicitActionType: String? = null,
+        actionAtIso: String = Instant.now().toString()
+    ): AdminActionPayload {
+        val cleanName = resolveAdminDisplayName(admin)
+        val cleanCode = admin?.employeeCode?.trim()?.ifBlank { null }
+        val cleanRole = admin?.role?.trim()?.ifBlank { null } ?: "admin"
+        val rolePrefix = formatAdminRolePrefix(cleanRole)
+
+        val resolvedType = explicitActionType?.trim()?.ifBlank { null } ?: when {
+            newStatus == "rejected" -> "rejected"
+            previousRecord?.checkInTime.isNullOrBlank() &&
+                !newCheckInIso.isNullOrBlank() &&
+                newCheckOutIso.isNullOrBlank() -> "checked_in"
+            !newCheckOutIso.isNullOrBlank() &&
+                (previousRecord?.checkOutTime.isNullOrBlank() || previousRecord?.checkOutTime != newCheckOutIso) -> "checked_out"
+            newStatus == "present" && previousRecord?.status != "present" -> "approved"
+            previousRecord == null && !newCheckInIso.isNullOrBlank() -> "checked_in"
+            else -> "updated"
+        }
+
+        val label = when (resolvedType) {
+            "checked_in" -> "Checked in by $rolePrefix $cleanName"
+            "checked_out" -> "Checked out by $rolePrefix $cleanName"
+            "approved" -> "Approved by $rolePrefix $cleanName"
+            "rejected" -> "Rejected by $rolePrefix $cleanName"
+            else -> "Updated (${statusLabelText(newStatus)}) by $rolePrefix $cleanName"
+        }
+
+        return AdminActionPayload(
+            actionById = admin?.id?.trim()?.ifBlank { null },
+            actionByName = cleanName,
+            actionByCode = cleanCode,
+            actionByRole = cleanRole,
+            actionType = resolvedType,
+            actionLabel = label,
+            actionAtIso = actionAtIso
+        )
+    }
+
     fun buildAdminActionLabel(
         adminName: String,
         previousRecord: com.example.model.AttendanceRecord?,
         newStatus: String,
         newCheckInIso: String?,
-        newCheckOutIso: String?
+        newCheckOutIso: String?,
+        explicitActionType: String? = null,
+        adminRole: String? = "admin"
     ): String {
         val cleanAdmin = adminName.trim().ifBlank { "Admin" }
-        return when {
-            newStatus == "rejected" -> "Rejected by admin $cleanAdmin"
-            previousRecord?.checkInTime.isNullOrBlank() && !newCheckInIso.isNullOrBlank() && newCheckOutIso.isNullOrBlank() ->
-                "Checked in by admin $cleanAdmin"
-            previousRecord?.checkOutTime.isNullOrBlank() && !newCheckOutIso.isNullOrBlank() ->
-                "Checked out by admin $cleanAdmin"
-            newStatus == "present" && previousRecord?.status != "present" ->
-                "Approved by admin $cleanAdmin"
-            else -> "Updated (${statusLabelText(newStatus)}) by admin $cleanAdmin"
+        val rolePrefix = formatAdminRolePrefix(adminRole)
+        val actionType = explicitActionType?.trim()?.ifBlank { null } ?: when {
+            newStatus == "rejected" -> "rejected"
+            previousRecord?.checkInTime.isNullOrBlank() &&
+                !newCheckInIso.isNullOrBlank() &&
+                newCheckOutIso.isNullOrBlank() -> "checked_in"
+            !newCheckOutIso.isNullOrBlank() &&
+                (previousRecord?.checkOutTime.isNullOrBlank() || previousRecord?.checkOutTime != newCheckOutIso) -> "checked_out"
+            newStatus == "present" && previousRecord?.status != "present" -> "approved"
+            previousRecord == null && !newCheckInIso.isNullOrBlank() -> "checked_in"
+            else -> "updated"
+        }
+        return when (actionType) {
+            "checked_in" -> "Checked in by $rolePrefix $cleanAdmin"
+            "checked_out" -> "Checked out by $rolePrefix $cleanAdmin"
+            "approved" -> "Approved by $rolePrefix $cleanAdmin"
+            "rejected" -> "Rejected by $rolePrefix $cleanAdmin"
+            else -> "Updated (${statusLabelText(newStatus)}) by $rolePrefix $cleanAdmin"
         }
     }
 
@@ -262,26 +349,82 @@ object TimeAndGeo {
     fun mergeRemarksWithAdminAttribution(
         remarks: String?,
         actionLabel: String,
-        actionAtIso: String
+        actionAtIso: String,
+        adminCode: String? = null,
+        adminRole: String? = null
     ): String {
         val base = stripAdminAttributionFromRemarks(remarks)
-        val tag = "[AdminAction: $actionLabel · ${formatDateTimeIST(actionAtIso)}]"
+        val idMeta = buildList {
+            if (!adminCode.isNullOrBlank()) add(adminCode.trim())
+            if (!adminRole.isNullOrBlank() && adminRole.lowercase(Locale.US) != "employee") {
+                add(adminRole.trim().uppercase(Locale.US))
+            }
+        }.joinToString(" · ")
+        val metaPart = if (idMeta.isNotBlank()) " [$idMeta]" else ""
+        val tag = "[AdminAction: $actionLabel$metaPart · ${formatDateTimeIST(actionAtIso)}]"
         return if (base.isBlank()) tag else "$base | $tag"
     }
 
-    fun extractAdminAttribution(record: com.example.model.AttendanceRecord?): String? {
+    fun extractAdminAttributionInfo(record: com.example.model.AttendanceRecord?): AdminAttributionInfo? {
         if (record == null) return null
-        if (!record.actionLabel.isNullOrBlank()) {
-            val timeSuffix = record.actionAt?.let { " · ${formatDateTimeIST(it)}" }.orEmpty()
-            return "${record.actionLabel}$timeSuffix"
+        val headline = when {
+            !record.actionLabel.isNullOrBlank() -> record.actionLabel.trim()
+            !record.actionByName.isNullOrBlank() -> {
+                val rolePrefix = formatAdminRolePrefix(record.actionByRole)
+                val cleanName = record.actionByName.trim()
+                when (record.actionType?.lowercase(Locale.US)) {
+                    "checked_in" -> "Checked in by $rolePrefix $cleanName"
+                    "checked_out" -> "Checked out by $rolePrefix $cleanName"
+                    "approved" -> "Approved by $rolePrefix $cleanName"
+                    "rejected" -> "Rejected by $rolePrefix $cleanName"
+                    else -> "Updated by $rolePrefix $cleanName"
+                }
+            }
+            else -> null
         }
-        if (!record.actionByName.isNullOrBlank()) {
-            val timeSuffix = record.actionAt?.let { " · ${formatDateTimeIST(it)}" }.orEmpty()
-            return "Updated by admin ${record.actionByName}$timeSuffix"
+
+        if (!headline.isNullOrBlank()) {
+            val parts = buildList {
+                val code = record.actionByCode?.trim()?.takeIf {
+                    it.isNotBlank() && !it.equals(record.actionByName?.trim(), ignoreCase = true)
+                }
+                if (code != null) add(code)
+                val roleTag = record.actionByRole?.trim()?.takeIf {
+                    it.isNotBlank() && it.lowercase(Locale.US) != "admin"
+                }
+                if (roleTag != null) add(roleTag.replace('_', ' ').uppercase(Locale.US))
+                val formattedTime = record.actionAt?.let { formatDateTimeIST(it) }?.takeIf { it != "-" }
+                if (formattedTime != null) add(formattedTime)
+            }
+            val isRejection = record.actionType == "rejected" ||
+                headline.startsWith("Rejected", ignoreCase = true) ||
+                record.status == "rejected"
+            val isApproval = record.actionType == "approved" ||
+                headline.startsWith("Approved", ignoreCase = true)
+            return AdminAttributionInfo(
+                headline = headline,
+                metaDetail = parts.takeIf { it.isNotEmpty() }?.joinToString(" · "),
+                isRejection = isRejection,
+                isApproval = isApproval
+            )
         }
+
         val remarksMatch = record.remarks?.let { ADMIN_TAG_REGEX.find(it)?.groupValues?.getOrNull(1)?.trim() }
-        if (!remarksMatch.isNullOrBlank()) return remarksMatch
+        if (!remarksMatch.isNullOrBlank()) {
+            val isRejection = remarksMatch.startsWith("Rejected", ignoreCase = true) || record.status == "rejected"
+            val isApproval = remarksMatch.startsWith("Approved", ignoreCase = true)
+            return AdminAttributionInfo(
+                headline = remarksMatch,
+                metaDetail = null,
+                isRejection = isRejection,
+                isApproval = isApproval
+            )
+        }
         return null
+    }
+
+    fun extractAdminAttribution(record: com.example.model.AttendanceRecord?): String? {
+        return extractAdminAttributionInfo(record)?.fullText
     }
 
     fun statusLabelText(status: String?): String = when (status) {

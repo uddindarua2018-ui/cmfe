@@ -739,9 +739,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
                 val empId = newRec?.employeeId ?: oldEmpId
                 val matchedEmp = state.allEmployees.firstOrNull { it.id == empId }
+                val adminAttrInfo = TimeAndGeo.extractAdminAttributionInfo(newRec)
                 val actionLabel = when (change.eventType) {
-                    "INSERT" -> if (!newRec?.checkInTime.isNullOrBlank()) "Checked In" else "Attendance Added"
-                    "UPDATE" -> if (!newRec?.checkOutTime.isNullOrBlank()) "Checked Out" else "Record Updated"
+                    "INSERT" -> when {
+                        newRec?.status == "rejected" -> "Rejected"
+                        !newRec?.checkInTime.isNullOrBlank() -> "Checked In"
+                        else -> "Attendance Added"
+                    }
+                    "UPDATE" -> when {
+                        newRec?.status == "rejected" -> "Rejected"
+                        adminAttrInfo?.isApproval == true -> "Approved"
+                        !newRec?.checkOutTime.isNullOrBlank() -> "Checked Out"
+                        else -> "Record Updated"
+                    }
                     else -> "Record Removed"
                 }
                 val eventItem = RealtimeActivityEvent(
@@ -751,7 +761,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     employeeCode = matchedEmp?.employeeCode ?: "STAFF",
                     status = newRec?.status ?: "updated",
                     actionLabel = actionLabel,
-                    occurredAt = change.commitTimestamp ?: Instant.now().toString()
+                    occurredAt = change.commitTimestamp ?: Instant.now().toString(),
+                    adminAttribution = adminAttrInfo?.fullText
                 )
 
                 state.copy(

@@ -64,7 +64,11 @@ data class AttendanceRecord(
     val status: String = "present",
     @SerialName("marked_via") val markedVia: String? = null,
     val remarks: String? = null,
+    @SerialName("action_by_id") val actionById: String? = null,
     @SerialName("action_by_name") val actionByName: String? = null,
+    @SerialName("action_by_code") val actionByCode: String? = null,
+    @SerialName("action_by_role") val actionByRole: String? = null,
+    @SerialName("action_type") val actionType: String? = null,
     @SerialName("action_label") val actionLabel: String? = null,
     @SerialName("action_at") val actionAt: String? = null
 )
@@ -167,7 +171,8 @@ data class RealtimeActivityEvent(
     val employeeCode: String,
     val status: String,
     val actionLabel: String,
-    val occurredAt: String
+    val occurredAt: String,
+    val adminAttribution: String? = null
 )
 
 data class GpsCoords(
