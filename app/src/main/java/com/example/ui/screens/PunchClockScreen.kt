@@ -70,6 +70,7 @@ import com.example.model.GeofenceResult
 import com.example.model.GpsCoords
 import com.example.model.WorkLocation
 import com.example.theme.AmberWarning
+import com.example.theme.ChristmasPineDeep
 import com.example.theme.EmeraldBorder
 import com.example.theme.EmeraldContainer
 import com.example.theme.EmeraldSuccess
@@ -88,7 +89,10 @@ import com.example.ui.components.AdminAttributionBadge
 import com.example.ui.components.CameraSelfieBox
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.FeedbackBanner
+import com.example.ui.components.FestiveHolidayBadge
+import com.example.ui.components.FestiveHollyCornerAccent
 import com.example.ui.components.MonthYearPickerDialog
+import com.example.ui.components.SnowfallCanvas
 import com.example.ui.components.StatusBadge
 import com.example.util.LocationHelper
 import com.example.util.TimeAndGeo
@@ -112,6 +116,7 @@ fun PunchClockScreen(
     activeLocations: List<WorkLocation>,
     recentHistory: List<AttendanceRecord>,
     supabaseClient: SupabaseClient,
+    christmasThemeEnabled: Boolean = true,
     onCheckIn: suspend (GpsCoords?, ByteArray) -> GeofenceResult,
     onCheckOut: suspend (AttendanceRecord, GpsCoords?, ByteArray) -> GeofenceResult,
     onVerifyGeofence: suspend (GpsCoords?) -> GeofenceResult,
@@ -300,11 +305,39 @@ fun PunchClockScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
-                .background(Brush.linearGradient(listOf(MarineTealDeep, MarineTealPrimary)))
-                .padding(18.dp)
+                .background(
+                    Brush.linearGradient(
+                        if (christmasThemeEnabled) {
+                            listOf(ChristmasPineDeep, MarineTealPrimary)
+                        } else {
+                            listOf(MarineTealDeep, MarineTealPrimary)
+                        }
+                    )
+                )
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (christmasThemeEnabled) {
+                SnowfallCanvas(
+                    modifier = Modifier.matchParentSize(),
+                    lightOnDark = true,
+                    flakeCount = 16
+                )
+                FestiveHollyCornerAccent(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 8.dp, end = 8.dp)
+                )
+            }
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(18.dp)
+            ) {
                 Column {
+                    if (christmasThemeEnabled) {
+                        FestiveHolidayBadge(
+                            label = "Season's Greetings · Holiday Shift",
+                            modifier = Modifier.padding(bottom = 6.dp)
+                        )
+                    }
                     Text(
                         text = "INDIA STANDARD TIME · ${TimeAndGeo.formatDateReadable(TimeAndGeo.getTodayISO())}",
                         style = MaterialTheme.typography.labelSmall,

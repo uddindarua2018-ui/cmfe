@@ -70,6 +70,7 @@ import com.example.model.SupabaseConfigState
 import com.example.theme.AmberBorder
 import com.example.theme.AmberContainer
 import com.example.theme.AmberWarning
+import com.example.theme.ChristmasPineDeep
 import com.example.theme.MarineTealDark
 import com.example.theme.MarineTealLight
 import com.example.theme.MarineTealPrimary
@@ -79,6 +80,9 @@ import com.example.theme.SlateSurface
 import com.example.theme.SlateTextSecondary
 import com.example.ui.components.ConnectionSettingsDialog
 import com.example.ui.components.FeedbackBanner
+import com.example.ui.components.FestiveHolidayBadge
+import com.example.ui.components.FestiveHollyCornerAccent
+import com.example.ui.components.SnowfallCanvas
 
 @Composable
 fun LoginScreen(
@@ -87,6 +91,7 @@ fun LoginScreen(
     loginLoading: Boolean,
     authError: String?,
     supabaseConfig: SupabaseConfigState,
+    christmasThemeEnabled: Boolean = true,
     onSignIn: (email: String, password: String, rememberEmail: Boolean, rememberPassword: Boolean) -> Unit,
     onClearSavedPassword: () -> Unit,
     onSaveSupabaseConfig: (String, String) -> String,
@@ -117,68 +122,106 @@ fun LoginScreen(
             .fillMaxSize()
             .background(SlateBackground)
             .safeDrawingPadding()
-            .imePadding()
-            .verticalScroll(rememberScrollState()),
+            .imePadding(),
         contentAlignment = Alignment.Center
     ) {
-        Card(
+        if (christmasThemeEnabled) {
+            SnowfallCanvas(
+                modifier = Modifier.fillMaxSize(),
+                lightOnDark = false,
+                flakeCount = 26
+            )
+        }
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 460.dp)
-                .padding(16.dp),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = SlateSurface),
-            border = BorderStroke(1.dp, SlateBorder),
-            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+            contentAlignment = Alignment.Center
         ) {
-            Column {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Brush.linearGradient(listOf(MarineTealPrimary, MarineTealDark)))
-                        .padding(horizontal = 22.dp, vertical = 22.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 460.dp)
+                    .padding(16.dp),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = SlateSurface),
+                border = BorderStroke(1.dp, SlateBorder),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            ) {
+                Column {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.linearGradient(
+                                    if (christmasThemeEnabled) {
+                                        listOf(ChristmasPineDeep, MarineTealPrimary)
+                                    } else {
+                                        listOf(MarineTealPrimary, MarineTealDark)
+                                    }
+                                )
+                            )
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = SlateSurface,
-                            shadowElevation = 3.dp,
-                            modifier = Modifier.size(56.dp)
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.contai_marine_logo),
-                                contentDescription = "Contai Marine Logo",
-                                contentScale = ContentScale.Crop,
+                        if (christmasThemeEnabled) {
+                            SnowfallCanvas(
+                                modifier = Modifier.matchParentSize(),
+                                lightOnDark = true,
+                                flakeCount = 14
+                            )
+                            FestiveHollyCornerAccent(
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(3.dp)
-                                    .clip(RoundedCornerShape(11.dp))
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 6.dp, end = 6.dp)
                             )
                         }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "CONTAI MARINE",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MarineTealLight
-                            )
-                            Text(
-                                text = "Employee Attendance System",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = SlateSurface
-                            )
-                            Text(
-                                text = "Staff Sign-In & Attendance Portal",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MarineTealLight
-                            )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 22.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = SlateSurface,
+                                shadowElevation = 3.dp,
+                                modifier = Modifier.size(56.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.contai_marine_logo),
+                                    contentDescription = "Contai Marine Logo",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(3.dp)
+                                        .clip(RoundedCornerShape(11.dp))
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                if (christmasThemeEnabled) {
+                                    FestiveHolidayBadge(
+                                        label = "Merry Christmas",
+                                        modifier = Modifier.padding(bottom = 6.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "CONTAI MARINE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MarineTealLight
+                                )
+                                Text(
+                                    text = "Employee Attendance System",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = SlateSurface
+                                )
+                                Text(
+                                    text = "Staff Sign-In & Attendance Portal",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MarineTealLight
+                                )
+                            }
                         }
                     }
-                }
 
                 Column(
                     modifier = Modifier.padding(20.dp),
@@ -354,6 +397,7 @@ fun LoginScreen(
                     }
                 }
             }
+        }
         }
     }
 

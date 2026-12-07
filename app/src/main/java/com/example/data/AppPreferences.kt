@@ -111,6 +111,13 @@ class AppPreferences(context: Context) {
         prefs.edit().putString("$KEY_COMMUNITY_LAST_SEEN_PREFIX$employeeId", isoTimestamp).apply()
     }
 
+    fun isChristmasThemeEnabled(): Boolean =
+        prefs.getBoolean(KEY_CHRISTMAS_THEME, true)
+
+    fun setChristmasThemeEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_CHRISTMAS_THEME, enabled).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "cmfe_prefs"
         const val DEFAULT_SUPABASE_URL = "https://ygibslifmbsrjgavpcpe.supabase.co"
@@ -125,5 +132,6 @@ class AppPreferences(context: Context) {
         private const val KEY_USER_ID = "auth_user_id"
         private const val KEY_USER_EMAIL = "auth_user_email"
         private const val KEY_COMMUNITY_LAST_SEEN_PREFIX = "community_last_seen_"
+        private const val KEY_CHRISTMAS_THEME = "cmfe_christmas_theme_enabled"
     }
 }

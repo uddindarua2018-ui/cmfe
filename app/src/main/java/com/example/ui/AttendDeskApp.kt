@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.CurrencyRupee
@@ -70,6 +71,7 @@ import com.example.R
 import com.example.model.AppTab
 import com.example.model.RealtimeStatus
 import com.example.theme.AmberWarning
+import com.example.theme.ChristmasCranberry
 import com.example.theme.EmeraldSuccess
 import com.example.theme.MarineTealLight
 import com.example.theme.MarineTealPrimary
@@ -82,6 +84,8 @@ import com.example.theme.SlateTextMuted
 import com.example.theme.SlateTextPrimary
 import com.example.theme.SlateTextSecondary
 import com.example.ui.components.AppProfileAboutDialog
+import com.example.ui.components.FestiveStringLightsBar
+import com.example.ui.components.SnowfallCanvas
 import com.example.ui.screens.AdminControlsScreen
 import com.example.ui.screens.CommunityScreen
 import com.example.ui.screens.LiveMonitorScreen
@@ -150,6 +154,7 @@ fun AttendDeskApp(viewModel: MainViewModel) {
             loginLoading = state.loginLoading,
             authError = state.authError,
             supabaseConfig = state.supabaseConfig,
+            christmasThemeEnabled = state.christmasThemeEnabled,
             onSignIn = viewModel::signIn,
             onClearSavedPassword = viewModel::clearSavedPassword,
             onSaveSupabaseConfig = viewModel::updateSupabaseConfig,
@@ -232,6 +237,14 @@ fun AttendDeskApp(viewModel: MainViewModel) {
                                             fontWeight = FontWeight.ExtraBold,
                                             color = SlateTextPrimary
                                         )
+                                        if (state.christmasThemeEnabled) {
+                                            Icon(
+                                                imageVector = Icons.Filled.AcUnit,
+                                                contentDescription = "Holiday Theme Active",
+                                                tint = ChristmasCranberry,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
                                         if (isAdmin) {
                                             Box(
                                                 modifier = Modifier
@@ -309,6 +322,9 @@ fun AttendDeskApp(viewModel: MainViewModel) {
                                     }
                                 }
                             }
+                        }
+                        if (state.christmasThemeEnabled) {
+                            FestiveStringLightsBar()
                         }
                         HorizontalDivider(color = SlateBorder)
                     }
@@ -416,15 +432,26 @@ fun AttendDeskApp(viewModel: MainViewModel) {
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    contentAlignment = Alignment.TopCenter
                 ) {
-                    Column(
+                    if (state.christmasThemeEnabled) {
+                        SnowfallCanvas(
+                            modifier = Modifier.matchParentSize(),
+                            lightOnDark = false,
+                            flakeCount = 18
+                        )
+                    }
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 840.dp)
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        contentAlignment = Alignment.TopCenter
                     ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = 840.dp)
+                        ) {
                         when (state.activeTab) {
                             AppTab.MONITOR -> if (isAdmin) {
                                 LiveMonitorScreen(
@@ -449,6 +476,7 @@ fun AttendDeskApp(viewModel: MainViewModel) {
                                 activeLocations = state.activeLocations,
                                 recentHistory = state.recentHistory,
                                 supabaseClient = viewModel.supabaseClient,
+                                christmasThemeEnabled = state.christmasThemeEnabled,
                                 onCheckIn = viewModel::performCheckIn,
                                 onCheckOut = viewModel::performCheckOut,
                                 onVerifyGeofence = viewModel::verifyServerGeofence,
@@ -518,12 +546,15 @@ fun AttendDeskApp(viewModel: MainViewModel) {
             }
         }
     }
+    }
 
     if (showProfileDialog) {
         AppProfileAboutDialog(
             employee = emp,
             supabaseConfig = state.supabaseConfig,
             updateState = updateState,
+            christmasThemeEnabled = state.christmasThemeEnabled,
+            onToggleChristmasTheme = viewModel::setChristmasThemeEnabled,
             onCheckForUpdate = { viewModel.checkForAppUpdate(manual = true) },
             onSaveSupabaseConfig = viewModel::updateSupabaseConfig,
             onResetSupabaseConfig = viewModel::resetSupabaseConfig,

@@ -49,7 +49,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         AppUiState(
             rememberedEmail = prefs.getRememberedEmail(),
             rememberedPassword = prefs.getRememberedPassword(),
-            supabaseConfig = supabaseClient.reloadConfig()
+            supabaseConfig = supabaseClient.reloadConfig(),
+            christmasThemeEnabled = prefs.isChristmasThemeEnabled()
         )
     )
     val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
@@ -392,6 +393,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val cfg = supabaseClient.reloadConfig()
         _uiState.update { it.copy(supabaseConfig = cfg) }
         return "Restored default project credentials."
+    }
+
+    fun setChristmasThemeEnabled(enabled: Boolean) {
+        prefs.setChristmasThemeEnabled(enabled)
+        _uiState.update { it.copy(christmasThemeEnabled = enabled) }
     }
 
     fun selectTab(tab: AppTab) {

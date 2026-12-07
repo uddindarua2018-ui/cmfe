@@ -153,5 +153,6 @@ data class AppUiState(
     val shortfallMonthKey: String = TimeAndGeo.getCurrentMonthIST(),
     val shortfallAdjustments: Map<String, ShortfallAdjustment> = emptyMap(),
     val salaryProfiles: Map<String, SalaryProfile> = emptyMap(),
-    val community: CommunityState = CommunityState()
+    val community: CommunityState = CommunityState(),
+    val christmasThemeEnabled: Boolean = true
 )

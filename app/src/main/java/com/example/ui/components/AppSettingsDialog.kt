@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
@@ -35,6 +36,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,6 +56,7 @@ import com.example.BuildConfig
 import com.example.model.Employee
 import com.example.model.FeedbackMessage
 import com.example.model.SupabaseConfigState
+import com.example.theme.ChristmasCranberry
 import com.example.theme.MarineTealDark
 import com.example.theme.MarineTealLight
 import com.example.theme.MarineTealPrimary
@@ -246,6 +250,8 @@ fun AppProfileAboutDialog(
     employee: Employee?,
     supabaseConfig: SupabaseConfigState,
     updateState: AppUpdateUiState,
+    christmasThemeEnabled: Boolean,
+    onToggleChristmasTheme: (Boolean) -> Unit,
     onCheckForUpdate: () -> Unit,
     onSaveSupabaseConfig: (String, String) -> String,
     onResetSupabaseConfig: () -> String,
@@ -349,6 +355,56 @@ fun AppProfileAboutDialog(
                     updateState = updateState,
                     onCheckForUpdate = onCheckForUpdate
                 )
+
+                Surface(
+                    color = SlateSurfaceAlt,
+                    border = BorderStroke(1.dp, SlateBorder),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.AcUnit,
+                                contentDescription = null,
+                                tint = if (christmasThemeEnabled) ChristmasCranberry else MarineTealPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = "Christmas Festive Vibe",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "Gentle snowfall & holiday lights",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = SlateTextMuted
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = christmasThemeEnabled,
+                            onCheckedChange = onToggleChristmasTheme,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = SlateSurface,
+                                checkedTrackColor = MarineTealPrimary
+                            ),
+                            modifier = Modifier.testTag("christmas_theme_toggle")
+                        )
+                    }
+                }
 
                 Surface(
                     color = SlateSurfaceAlt,

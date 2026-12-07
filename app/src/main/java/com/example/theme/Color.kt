@@ -31,3 +31,13 @@ val RedBorder = Color(0xFFFECACA)
 val SkyInfo = Color(0xFF0369A1)
 val SkyContainer = Color(0xFFF0F9FF)
 val SkyBorder = Color(0xFFBAE6FD)
+
+// Subtle Christmas Holiday Palette Tokens
+val ChristmasPineDeep = Color(0xFF0B3B33)
+val ChristmasPineMid = Color(0xFF14532D)
+val ChristmasCranberry = Color(0xFFB91C1C)
+val ChristmasCranberrySoft = Color(0xFFFEE2E2)
+val ChristmasGold = Color(0xFFF59E0B)
+val ChristmasWarmGold = Color(0xFFFDE68A)
+val ChristmasFrostTint = Color(0xFFE6FFFA)
+
