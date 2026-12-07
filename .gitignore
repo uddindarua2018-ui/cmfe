@@ -1,12 +1,6 @@
-.gradle/
-.kotlin/
-build/
-app/build/
-.build-outputs/
-.idea/
-*.iml
+node_modules/
+dist/
+.env
+.env.local
+*.local
 .DS_Store
-*.log
-.env*
-!.env.example
-local.properties

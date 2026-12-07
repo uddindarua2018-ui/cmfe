@@ -250,7 +250,10 @@ CREATE POLICY "community_messages_admin_update" ON public.community_messages
 DROP POLICY IF EXISTS "community_messages_admin_delete" ON public.community_messages;
 CREATE POLICY "community_messages_admin_delete" ON public.community_messages
     FOR DELETE TO authenticated
-    USING (public.cmfe_is_admin());
+    USING (
+        public.cmfe_is_admin()
+        OR sender_id = public.cmfe_current_employee_id()
+    );
 
 -- Personal messages policies
 DROP POLICY IF EXISTS "personal_messages_select" ON public.personal_messages;
@@ -276,6 +279,15 @@ CREATE POLICY "personal_messages_recipient_mark_read" ON public.personal_message
     WITH CHECK (
         public.cmfe_is_admin()
         OR recipient_id = public.cmfe_current_employee_id()
+    );
+
+DROP POLICY IF EXISTS "personal_messages_delete" ON public.personal_messages;
+CREATE POLICY "personal_messages_delete" ON public.personal_messages
+    FOR DELETE TO authenticated
+    USING (
+        public.cmfe_is_admin()
+        OR recipient_id = public.cmfe_current_employee_id()
+        OR sender_id = public.cmfe_current_employee_id()
     );
 
 -- Blocked users policies

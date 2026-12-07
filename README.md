@@ -1,17 +1,16 @@
-# AttendDesk (Android)
+# CMFE — Contai Marine Employee Attendance System
 
-Native Android workforce attendance tracker for **Contai Marine**, built with **Kotlin**, **Jetpack Compose (Material 3)**, **CameraX**, **Play Services Location**, and **Supabase**.
+Real-time employee attendance tracker with live selfie & GPS geofence verification, Supabase Realtime monitoring dashboard, leave ledger, community announcements & chat, and payroll reports.
 
 ## Features
-- **Employee Sign-In**: Email/password authentication backed by Supabase Auth, persistent DataStore session storage, remembered email, and configurable Supabase URL/publishable key in Connection Settings.
-- **Live Selfie & GPS Punch Clock**: Front-facing CameraX capture (EXIF-normalized and compressed <= 150 KB JPEG), GPS geofence validation against configured office/marine work locations, real-time IST shift duration ticker, Check-In / Check-Out, and filterable attendance history.
-- **Monthly Summary & Payout**: Personal monthly attendance, leave used, absences, leave balance, and estimated payout.
-- **Admin Live Monitor**: Real-time workforce dashboard over Supabase Realtime WebSockets (Phoenix Channels v1), live activity stream, signed selfie inspection modal, inline attendance edit dialog, and Realtime SQL publication setup guide.
-- **Payroll Report & CSV Export**: Monthly payroll summary table with custom start/end day windows and Android `FileProvider` CSV share export.
-- **Admin Control Center**: Attendance history audit, shortfall & month-end settlement, geofence location manager, employee auth linking & role management, manual attendance corrections, leave balance & salary profile management, and monthly leave calendar quotas.
+- **Punch Clock**: Live IST clock, WebRTC selfie capture (compressed JPEG <= 150 KB), browser GPS geofence verification, and filterable attendance history.
+- **Live Attendance Monitor (Admin)**: Real-time WebSocket updates via Supabase Phoenix Channels, staff shift KPIs, selfie verification previews, quick approve/reject, and manual attendance edits with attribution.
+- **Community & Notices**: Pinned/scheduled announcements with mandatory read receipts, auto-expiring staff chat (12h/24h), private admin-to-employee DMs, user blocking, and audit logs.
+- **Monthly Summary & Payroll**: Monthly attendance/leave totals, net salary breakdown, shortfall settlement calculator, and CSV payroll export.
 
-## Build
+## Development
 ```bash
-gradle assembleDebug
+npm install
+npm run dev
 ```
-The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+Runs on port `3000`.
