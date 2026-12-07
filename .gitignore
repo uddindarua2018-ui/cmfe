@@ -4,3 +4,12 @@ dist/
 .env.local
 *.local
 .DS_Store
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+captures/
+*.apk
+*.aab

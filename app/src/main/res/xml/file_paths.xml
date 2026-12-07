@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path name="updates_cache" path="updates/" />
+    <cache-path name="exports_cache" path="exports/" />
+    <cache-path name="attachments_cache" path="attachments/" />
+    <external-cache-path name="external_updates_cache" path="updates/" />
+    <files-path name="files" path="." />
+</paths>
