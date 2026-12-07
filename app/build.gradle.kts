@@ -12,8 +12,8 @@ android {
         applicationId = "com.aistudio.cmfe.attendance"
         minSdk = 24
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.6"
 
         buildConfigField("String", "GITHUB_REPO", "\"uddindarua2018-ui/cmfe\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
