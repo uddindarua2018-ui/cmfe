@@ -25,19 +25,19 @@ android {
         create("debugConfig") {
             storeFile = file("${rootDir}/debug.keystore")
             storePassword = "CmfePass123"
-            keyAlias = "cmfe-key
+            keyAlias = "cmfe-key"
             keyPassword = "CmfePass123"
         }
         getByName("debug") {
             storeFile = file("${rootDir}/debug.keystore")
             storePassword = "CmfePass123"
-            keyAlias = "cmfe-key
+            keyAlias = "cmfe-key"
             keyPassword = "CmfePass123"
         }
         create("release") {
             storeFile = file("${rootDir}/debug.keystore")
             storePassword = "CmfePass123"
-            keyAlias = "cmfe-key
+            keyAlias = "cmfe-key"
             keyPassword = "CmfePass123"
         }
     }
