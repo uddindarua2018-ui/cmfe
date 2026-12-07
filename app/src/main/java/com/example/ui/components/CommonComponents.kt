@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import com.example.model.FeedbackMessage
 import com.example.ui.theme.Amber50
 import com.example.ui.theme.Amber700
+import com.example.ui.theme.ChristmasRed
 import com.example.ui.theme.Emerald50
 import com.example.ui.theme.Emerald600
 import com.example.ui.theme.Emerald700
@@ -389,7 +390,7 @@ fun MonthYearPickerDialog(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (isSelected) Teal700 else Slate100)
+                                .background(if (isSelected) ChristmasRed else Slate100)
                                 .clickable { selectedMonth = monthNum }
                                 .padding(vertical = 12.dp),
                             contentAlignment = Alignment.Center
@@ -411,7 +412,7 @@ fun MonthYearPickerDialog(
                     onMonthSelected(key)
                     onDismiss()
                 },
-                colors = ButtonDefaults.textButtonColors(contentColor = Teal700)
+                colors = ButtonDefaults.textButtonColors(contentColor = ChristmasRed)
             ) {
                 Text("Apply")
             }

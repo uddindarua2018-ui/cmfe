@@ -2,8 +2,10 @@ package com.example.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Campaign
@@ -67,6 +70,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -89,20 +94,20 @@ import com.example.ui.screens.LoginScreen
 import com.example.ui.screens.MonthlySummaryScreen
 import com.example.ui.screens.PayrollReportScreen
 import com.example.ui.screens.PunchClockScreen
-import com.example.ui.theme.Amber500
-import com.example.ui.theme.Emerald600
+import com.example.ui.theme.Amber700
+import com.example.ui.theme.ChristmasGoldBright
+import com.example.ui.theme.ChristmasGoldLight
+import com.example.ui.theme.ChristmasGoldSoft
+import com.example.ui.theme.ChristmasRed
+import com.example.ui.theme.ChristmasRedDark
+import com.example.ui.theme.ChristmasRedSoft
 import com.example.ui.theme.MonoFontFamily
+import com.example.ui.theme.PineGreen
+import com.example.ui.theme.PineGreenDark
 import com.example.ui.theme.Red600
-import com.example.ui.theme.Slate100
 import com.example.ui.theme.Slate200
 import com.example.ui.theme.Slate50
-import com.example.ui.theme.Slate500
 import com.example.ui.theme.Slate600
-import com.example.ui.theme.Slate900
-import com.example.ui.theme.Teal50
-import com.example.ui.theme.Teal200
-import com.example.ui.theme.Teal700
-import com.example.ui.theme.Teal800
 import com.example.update.UpdateCheckerHost
 import com.example.update.rememberUpdateCheckerController
 import com.example.viewmodel.MainViewModel
@@ -131,7 +136,13 @@ fun AttendDeskApp(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                CircularProgressIndicator(color = Teal700)
+                Icon(
+                    imageVector = Icons.Filled.AcUnit,
+                    contentDescription = null,
+                    tint = ChristmasGoldBright,
+                    modifier = Modifier.size(28.dp)
+                )
+                CircularProgressIndicator(color = ChristmasRed)
                 Text(
                     text = stringResource(R.string.loading_workspace),
                     style = MaterialTheme.typography.bodyMedium,
@@ -146,6 +157,7 @@ fun AttendDeskApp(
     if (employee == null) {
         LoginScreen(
             rememberedEmail = uiState.rememberedEmail,
+            rememberedPassword = uiState.rememberedPassword,
             supabaseConfig = uiState.supabaseConfig,
             loading = uiState.loginLoading,
             externalError = uiState.authError,
@@ -167,110 +179,152 @@ fun AttendDeskApp(
     Scaffold(
         containerColor = Slate50,
         topBar = {
-            Surface(color = Color.White, shadowElevation = 1.dp) {
+            Surface(color = PineGreenDark, shadowElevation = 2.dp) {
                 Column {
-                    TopAppBar(
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.White,
-                            titleContentColor = Slate900
-                        ),
-                        title = {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable {
-                                        updateController.clearManualStatus()
-                                        showProfileAboutDialog = true
-                                    }
-                                    .padding(vertical = 2.dp, horizontal = 2.dp)
-                            ) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.contai_marine_logo),
-                                    contentDescription = "Contai Marine Logo",
-                                    contentScale = ContentScale.Crop,
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Canvas(modifier = Modifier.matchParentSize()) {
+                            val w = size.width
+                            val h = size.height
+                            drawCircle(
+                                color = Color.White.copy(alpha = 0.08f),
+                                radius = 2.2.dp.toPx(),
+                                center = Offset(w * 0.56f, h * 0.34f)
+                            )
+                            drawCircle(
+                                color = ChristmasGoldLight.copy(alpha = 0.22f),
+                                radius = 2.5.dp.toPx(),
+                                center = Offset(w * 0.64f, h * 0.72f)
+                            )
+                            drawCircle(
+                                color = Color.White.copy(alpha = 0.10f),
+                                radius = 1.8.dp.toPx(),
+                                center = Offset(w * 0.73f, h * 0.28f)
+                            )
+                            drawCircle(
+                                color = ChristmasGoldLight.copy(alpha = 0.18f),
+                                radius = 2.0.dp.toPx(),
+                                center = Offset(w * 0.88f, h * 0.78f)
+                            )
+                        }
+                        TopAppBar(
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = Color.Transparent,
+                                titleContentColor = Color.White
+                            ),
+                            title = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     modifier = Modifier
-                                        .size(34.dp)
                                         .clip(RoundedCornerShape(8.dp))
-                                )
-                                Column {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
+                                        .clickable {
+                                            updateController.clearManualStatus()
+                                            showProfileAboutDialog = true
+                                        }
+                                        .padding(vertical = 2.dp, horizontal = 2.dp)
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.contai_marine_logo),
+                                        contentDescription = "Contai Marine Logo",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .border(1.5.dp, ChristmasGoldBright, RoundedCornerShape(8.dp))
+                                    )
+                                    Column {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.app_name),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Icon(
+                                                imageVector = Icons.Filled.AcUnit,
+                                                contentDescription = null,
+                                                tint = ChristmasGoldLight,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            val dotColor = when (uiState.realtimeStatus) {
+                                                RealtimeStatus.LIVE -> Color(0xFF4ADE80)
+                                                RealtimeStatus.CONNECTING -> ChristmasGoldBright
+                                                RealtimeStatus.OFFLINE, RealtimeStatus.ERROR -> Color(0xFFFCA5A5)
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(7.dp)
+                                                    .clip(CircleShape)
+                                                    .background(dotColor)
+                                            )
+                                        }
                                         Text(
-                                            text = stringResource(R.string.app_name),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Slate900,
+                                            text = "${employee.fullName} · ${employee.employeeCode}",
+                                            fontFamily = MonoFontFamily,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = ChristmasGoldLight.copy(alpha = 0.90f),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        val dotColor = when (uiState.realtimeStatus) {
-                                            RealtimeStatus.LIVE -> Emerald600
-                                            RealtimeStatus.CONNECTING -> Amber500
-                                            RealtimeStatus.OFFLINE, RealtimeStatus.ERROR -> Red600
-                                        }
-                                        Box(
-                                            modifier = Modifier
-                                                .size(7.dp)
-                                                .clip(CircleShape)
-                                                .background(dotColor)
-                                        )
                                     }
+                                }
+                            },
+                            actions = {
+                                IconButton(
+                                    onClick = {
+                                        updateController.clearManualStatus()
+                                        showProfileAboutDialog = true
+                                    },
+                                    modifier = Modifier.testTag("app_settings_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Settings,
+                                        contentDescription = "Profile, App Version & Updates",
+                                        tint = Color.White
+                                    )
+                                }
+                                TextButton(
+                                    onClick = { viewModel.signOut() },
+                                    modifier = Modifier
+                                        .padding(end = 4.dp)
+                                        .testTag("logout_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.Logout,
+                                        contentDescription = stringResource(R.string.logout),
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
                                     Text(
-                                        text = "${employee.fullName} · ${employee.employeeCode}",
-                                        fontFamily = MonoFontFamily,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Slate500,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        text = stringResource(R.string.logout),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = Color.White
                                     )
                                 }
                             }
-                        },
-                        actions = {
-                            IconButton(
-                                onClick = {
-                                    updateController.clearManualStatus()
-                                    showProfileAboutDialog = true
-                                },
-                                modifier = Modifier.testTag("app_settings_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Settings,
-                                    contentDescription = "Profile, App Version & Updates",
-                                    tint = Slate600
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(ChristmasRed, ChristmasGoldBright, PineGreen, ChristmasRed)
                                 )
-                            }
-                            TextButton(
-                                onClick = { viewModel.signOut() },
-                                modifier = Modifier
-                                    .padding(end = 4.dp)
-                                    .testTag("logout_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Logout,
-                                    contentDescription = stringResource(R.string.logout),
-                                    tint = Slate600,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = stringResource(R.string.logout),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = Slate600
-                                )
-                            }
-                        }
+                            )
                     )
-                    HorizontalDivider(color = Slate200)
                     val unreadCommunity = uiState.communityUnreadCount
                     if (unreadCommunity > 0 && uiState.activeTab != NavTab.COMMUNITY) {
                         Surface(
-                            color = Teal50,
-                            border = BorderStroke(0.dp, Teal200),
+                            color = ChristmasGoldSoft,
+                            border = BorderStroke(0.dp, ChristmasGoldBright),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { viewModel.selectTab(NavTab.COMMUNITY) }
@@ -284,14 +338,14 @@ fun AttendDeskApp(
                                 Icon(
                                     imageVector = Icons.Filled.Campaign,
                                     contentDescription = null,
-                                    tint = Teal700,
+                                    tint = ChristmasRed,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
                                     text = "$unreadCommunity unread update(s) in Announcements & Community",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Teal800,
+                                    color = Amber700,
                                     modifier = Modifier.weight(1f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -300,11 +354,11 @@ fun AttendDeskApp(
                                     text = "Open",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = Teal700
+                                    color = ChristmasRed
                                 )
                             }
                         }
-                        HorizontalDivider(color = Teal200)
+                        HorizontalDivider(color = ChristmasGoldBright.copy(alpha = 0.45f))
                     }
                 }
             }
@@ -358,11 +412,11 @@ fun AttendDeskApp(
                                         )
                                     },
                                     colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = Teal700,
-                                        selectedTextColor = Teal800,
-                                        indicatorColor = Teal50,
-                                        unselectedIconColor = Slate500,
-                                        unselectedTextColor = Slate500
+                                        selectedIconColor = ChristmasRed,
+                                        selectedTextColor = ChristmasRedDark,
+                                        indicatorColor = ChristmasRedSoft,
+                                        unselectedIconColor = Slate600,
+                                        unselectedTextColor = Slate600
                                     ),
                                     modifier = Modifier.testTag("nav_${tab.name.lowercase()}")
                                 )
@@ -417,11 +471,11 @@ fun AttendDeskApp(
                             },
                             label = { Text(tab.label, maxLines = 1) },
                             colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = Teal700,
-                                selectedTextColor = Teal800,
-                                indicatorColor = Teal50,
-                                unselectedIconColor = Slate500,
-                                unselectedTextColor = Slate500
+                                selectedIconColor = ChristmasRed,
+                                selectedTextColor = ChristmasRedDark,
+                                indicatorColor = ChristmasRedSoft,
+                                unselectedIconColor = Slate600,
+                                unselectedTextColor = Slate600
                             ),
                             modifier = Modifier.testTag("nav_${tab.name.lowercase()}")
                         )

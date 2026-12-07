@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LocationOn
@@ -80,6 +81,9 @@ import com.example.ui.components.StatusBadge
 import com.example.ui.components.captureCompressedSelfie
 import com.example.ui.theme.Amber50
 import com.example.ui.theme.Amber700
+import com.example.ui.theme.ChristmasGoldBright
+import com.example.ui.theme.ChristmasRed
+import com.example.ui.theme.ChristmasRedDark
 import com.example.ui.theme.Emerald50
 import com.example.ui.theme.Emerald600
 import com.example.ui.theme.Emerald700
@@ -358,7 +362,18 @@ fun PunchClockScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Current Time (IST)", style = MaterialTheme.typography.labelMedium, color = Slate500)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text("Current Time (IST)", style = MaterialTheme.typography.labelMedium, color = Slate500)
+                                Icon(
+                                    imageVector = Icons.Filled.AcUnit,
+                                    contentDescription = null,
+                                    tint = ChristmasGoldBright,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = clockStr,
@@ -773,13 +788,13 @@ fun PunchClockScreen(
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = when {
                                     alreadyCheckedOut -> Emerald50
-                                    checkOutPrimaryActive -> Teal700
+                                    checkOutPrimaryActive -> ChristmasRed
                                     else -> Slate800
                                 },
                                 contentColor = if (alreadyCheckedOut) Emerald700 else Color.White,
                                 disabledContainerColor = when {
                                     alreadyCheckedOut -> Emerald50
-                                    checkOutPrimaryActive -> Teal700.copy(alpha = 0.55f)
+                                    checkOutPrimaryActive -> ChristmasRed.copy(alpha = 0.55f)
                                     else -> Slate200
                                 },
                                 disabledContentColor = when {
@@ -790,7 +805,7 @@ fun PunchClockScreen(
                             ),
                             border = when {
                                 alreadyCheckedOut -> BorderStroke(1.dp, Emerald600.copy(alpha = 0.4f))
-                                checkOutPrimaryActive -> BorderStroke(1.dp, Teal800)
+                                checkOutPrimaryActive -> BorderStroke(1.dp, ChristmasRedDark)
                                 else -> BorderStroke(1.dp, Slate300)
                             },
                             shape = RoundedCornerShape(10.dp),

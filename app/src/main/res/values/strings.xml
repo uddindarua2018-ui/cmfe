@@ -9,6 +9,8 @@
     <string name="forgot_password">Forgot password?</string>
     <string name="forgot_password_help">Password reset ke liye apne HR ya System Administrator se sampark karein.</string>
     <string name="remember_email">Remember email</string>
+    <string name="remember_password">Remember password</string>
+    <string name="holiday_season_badge">Season\'s Greetings · Holiday Edition</string>
     <string name="sign_in_button">Sign In</string>
     <string name="signing_in">Signing in…</string>
     <string name="authorized_staff">Authorized Staff Access</string>

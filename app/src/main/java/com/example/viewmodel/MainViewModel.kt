@@ -45,7 +45,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val cfg = supabase.reloadConfig()
             val remEmail = prefs.getRememberedEmail().orEmpty()
-            _uiState.update { it.copy(supabaseConfig = cfg, rememberedEmail = remEmail) }
+            val remPassword = prefs.getRememberedPassword().orEmpty()
+            _uiState.update {
+                it.copy(
+                    supabaseConfig = cfg,
+                    rememberedEmail = remEmail,
+                    rememberedPassword = remPassword
+                )
+            }
             hydrateSession()
         }
     }
@@ -126,12 +133,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         startRealtime(emp)
     }
 
-    fun signIn(email: String, password: String, rememberEmail: Boolean) {
+    fun signIn(email: String, password: String, rememberEmail: Boolean, rememberPassword: Boolean) {
         viewModelScope.launch {
             _uiState.update { it.copy(loginLoading = true, authError = null) }
             val trimmed = email.trim()
             prefs.setRememberedEmail(if (rememberEmail) trimmed else null)
-            _uiState.update { it.copy(rememberedEmail = if (rememberEmail) trimmed else "") }
+            prefs.setRememberedPassword(if (rememberPassword) password else null)
+            _uiState.update {
+                it.copy(
+                    rememberedEmail = if (rememberEmail) trimmed else "",
+                    rememberedPassword = if (rememberPassword) password else ""
+                )
+            }
 
             val res = runCatching {
                 supabase.signInWithPassword(trimmed, password)

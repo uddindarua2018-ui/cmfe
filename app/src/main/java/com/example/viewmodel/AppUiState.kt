@@ -171,6 +171,7 @@ data class AppUiState(
     val authError: String? = null,
     val loginLoading: Boolean = false,
     val rememberedEmail: String = "",
+    val rememberedPassword: String = "",
     val supabaseConfig: SupabaseConfigState = SupabaseConfigState("", "", false),
     val activeTab: NavTab = NavTab.PUNCH_CLOCK,
 

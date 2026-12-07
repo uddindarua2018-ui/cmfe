@@ -12,8 +12,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -34,6 +40,9 @@ import com.example.model.MonthlyReportRow
 import com.example.model.SalaryProfile
 import com.example.model.ShortfallAdjustment
 import com.example.model.WorkLocation
+import com.example.ui.theme.ChristmasGoldBright
+import com.example.ui.theme.ChristmasRed
+import com.example.ui.theme.ChristmasRedSoft
 import com.example.ui.theme.Slate100
 import com.example.ui.theme.Slate500
 import com.example.ui.theme.Slate600
@@ -80,11 +89,22 @@ fun AdminControlsScreen(
                 .background(Color.White)
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            Text(
-                text = "Admin Control Center",
-                style = MaterialTheme.typography.titleLarge,
-                color = Slate900
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "Admin Control Center",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Slate900
+                )
+                Icon(
+                    imageVector = Icons.Filled.AcUnit,
+                    contentDescription = null,
+                    tint = ChristmasGoldBright,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
             Spacer(Modifier.height(2.dp))
             Text(
                 text = "Inspect history, settle shortfalls, edit geofences, link auth profiles, and manage rules.",
@@ -107,7 +127,7 @@ fun AdminControlsScreen(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (selected) Color.White else Color.Transparent)
+                            .background(if (selected) ChristmasRedSoft else Color.Transparent)
                             .clickable { activeSubTab = tab }
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
@@ -115,7 +135,7 @@ fun AdminControlsScreen(
                             text = tab.label,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (selected) Slate900 else Slate600
+                            color = if (selected) ChristmasRed else Slate600
                         )
                     }
                 }
